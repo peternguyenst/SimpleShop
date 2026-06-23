@@ -1,0 +1,11 @@
+<Project>
+
+  <!-- Repo-wide build policy. Applies to every project via MSBuild's automatic
+       Directory.Build.props import (nearest-wins). Projects under apps/shared/ have
+       their own Directory.Build.props which imports this one so the policy still applies. -->
+  <PropertyGroup>
+    <!-- Zero-warning policy: any compiler/analyzer warning fails the build so regressions can't creep back. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+</Project>

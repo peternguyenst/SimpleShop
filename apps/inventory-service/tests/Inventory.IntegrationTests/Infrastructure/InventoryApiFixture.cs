@@ -8,8 +8,7 @@ namespace Inventory.IntegrationTests.Infrastructure;
 /// </summary>
 public sealed class InventoryApiFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _db = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("postgres:16-alpine")
         .Build();
 
     public InventoryApiFactory Factory { get; private set; } = default!;

@@ -1,5 +1,10 @@
 <Project>
 
+  <!-- Inherit the repo-wide build policy (TreatWarningsAsErrors). MSBuild only imports the
+       nearest Directory.Build.props automatically, so this one — which shadows the root for
+       projects under apps/shared/ — must import the root explicitly. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
   <!-- Common packaging metadata for all Shared.* libraries.
        They are consumed as versioned NuGet packages (Threadly.<ProjectName>), not project references. -->
   <PropertyGroup>

@@ -8,8 +8,7 @@ namespace Ordering.IntegrationTests.Infrastructure;
 /// </summary>
 public sealed class OrderingApiFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _db = new PostgreSqlBuilder()
-        .WithImage("postgres:16-alpine")
+    private readonly PostgreSqlContainer _db = new PostgreSqlBuilder("postgres:16-alpine")
         .Build();
 
     public OrderingApiFactory Factory { get; private set; } = default!;
