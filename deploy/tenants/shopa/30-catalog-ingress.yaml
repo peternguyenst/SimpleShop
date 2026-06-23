@@ -1,0 +1,22 @@
+# Route external HTTP through Kong to catalog. No host yet (matches any) — the per-tenant
+# host (shopa.threadly.local) is added when we wire Keycloak/host-routing. strip-path=false so
+# Kong forwards "/products" unchanged (catalog serves /products).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: catalog
+  namespace: shopa
+  annotations:
+    konghq.com/strip-path: "false"
+spec:
+  ingressClassName: kong
+  rules:
+    - http:
+        paths:
+          - path: /products
+            pathType: Prefix
+            backend:
+              service:
+                name: catalog
+                port:
+                  number: 80

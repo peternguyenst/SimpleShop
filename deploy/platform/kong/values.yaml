@@ -1,0 +1,20 @@
+# Kong Ingress Controller (DB-less) on kind.
+# Expose the proxy on the HOST's 80/443 by binding hostPort on the node that has the kind
+# extraPortMappings (the ingress-ready control-plane node) — kind forwards localhost:80/443 there.
+# No LoadBalancer needed (kind has no LB provider), so the proxy Service is ClusterIP.
+proxy:
+  type: ClusterIP
+  http:
+    enabled: true
+    hostPort: 80
+  tls:
+    enabled: true
+    hostPort: 443
+
+# Pin the Kong pod to the node carrying the 80/443 mappings; tolerate the control-plane taint if present.
+nodeSelector:
+  ingress-ready: "true"
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
