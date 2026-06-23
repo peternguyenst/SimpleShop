@@ -28,12 +28,9 @@ public sealed class CatalogApiFactory(string connectionString) : WebApplicationF
 
         builder.ConfigureTestServices(services =>
         {
-            // Re-point the DbContext at the container (ConfigureTestServices runs last, so this always wins
-            // over whatever connection string the app resolved from appsettings.json).
-            services.RemoveAll<DbContextOptions<CatalogDbContext>>();
-            services.RemoveAll<CatalogDbContext>();
-            services.AddDbContext<CatalogDbContext>(o => o.UseNpgsql(connectionString));
-
+            // No DbContext re-registration needed: the service reads its connection string lazily from
+            // configuration, so the ConnectionStrings:CatalogDb override above is honoured against the
+            // real Testcontainers Postgres.
             services.AddAuthentication(TestAuthHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
 

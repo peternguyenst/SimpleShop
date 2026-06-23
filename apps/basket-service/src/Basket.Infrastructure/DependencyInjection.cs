@@ -16,10 +16,9 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddBasketInfrastructure(this IServiceCollection services, IConfiguration config)
     {
-        var redis = config.GetConnectionString("Redis")
-            ?? throw new InvalidOperationException("Connection string 'Redis' is not configured.");
-
-        services.AddRedisCaching(redis, instanceName: "basket:");
+        // Connection string read lazily from DI configuration so host/test overrides are honoured
+        // without re-registering the cache against a real container.
+        services.AddRedisCaching(config, connectionStringName: "Redis", instanceName: "basket:");
 
         var catalogBaseAddress = config["Services:Catalog:BaseAddress"]
             ?? throw new InvalidOperationException("'Services:Catalog:BaseAddress' is not configured.");

@@ -20,10 +20,10 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddOrderingPersistence(this IServiceCollection services, IConfiguration config)
     {
-        var connectionString = config.GetConnectionString("OrderingDb")
-            ?? throw new InvalidOperationException("Connection string 'OrderingDb' is not configured.");
-
-        services.AddDbContext<OrderingDbContext>(options => options.UseNpgsql(connectionString));
+        // Read the connection string lazily from DI configuration so host/test overrides are honoured.
+        services.AddDbContext<OrderingDbContext>((sp, options) =>
+            options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("OrderingDb")
+                ?? throw new InvalidOperationException("Connection string 'OrderingDb' is not configured.")));
 
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();

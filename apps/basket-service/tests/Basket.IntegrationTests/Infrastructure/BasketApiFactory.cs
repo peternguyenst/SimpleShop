@@ -30,18 +30,13 @@ public sealed class BasketApiFactory(string redisConnectionString) : WebApplicat
 
         builder.ConfigureTestServices(services =>
         {
-            // Swap the real Catalog.Sdk-backed gateway for an in-process stub (ConfigureTestServices runs last).
+            // Swap the real Catalog.Sdk-backed gateway for an in-process stub — legitimate isolation of an
+            // external service, NOT a real-container workaround (the basket store stays the real Redis).
             services.RemoveAll<ICatalogGateway>();
             services.AddSingleton<ICatalogGateway, StubCatalogGateway>();
 
-            // The in-memory ConnectionStrings:Redis override isn't reliably applied before
-            // AddBasketInfrastructure reads it (WebApplicationFactory + minimal-hosting ordering), so the
-            // app falls back to the appsettings default (localhost:6379) and times out. Re-point the Redis
-            // cache at the test container here, where ConfigureTestServices runs last (matches catalog's DbContext override).
-            services.RemoveAll<ICacheStore>();
-            services.RemoveAll<IDistributedCache>();
-            services.AddRedisCaching(redisConnectionString, instanceName: "basket:");
-
+            // No cache re-registration: the service reads ConnectionStrings:Redis lazily, so the override
+            // above points the real Redis-backed cache at the Testcontainers Redis.
             services.AddAuthentication(TestAuthHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
 

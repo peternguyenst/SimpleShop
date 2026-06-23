@@ -28,12 +28,8 @@ public sealed class InventoryApiFactory(string connectionString) : WebApplicatio
 
         builder.ConfigureTestServices(services =>
         {
-            // Re-point the DbContext at the container (ConfigureTestServices runs last, so this always wins
-            // over whatever connection string the app resolved from appsettings.json).
-            services.RemoveAll<DbContextOptions<InventoryDbContext>>();
-            services.RemoveAll<InventoryDbContext>();
-            services.AddDbContext<InventoryDbContext>(o => o.UseNpgsql(connectionString));
-
+            // No DbContext re-registration: the service reads ConnectionStrings:InventoryDb lazily, so the
+            // override above points the real DbContext at the Testcontainers Postgres.
             services.AddAuthentication(TestAuthHandler.SchemeName)
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
 

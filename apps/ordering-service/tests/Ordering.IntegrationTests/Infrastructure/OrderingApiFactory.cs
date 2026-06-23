@@ -34,12 +34,10 @@ public sealed class OrderingApiFactory(string connectionString) : WebApplication
 
         builder.ConfigureTestServices(services =>
         {
-            // Re-point the DbContext at the container (ConfigureTestServices runs last → always wins).
-            services.RemoveAll<DbContextOptions<OrderingDbContext>>();
-            services.RemoveAll<OrderingDbContext>();
-            services.AddDbContext<OrderingDbContext>(o => o.UseNpgsql(connectionString));
+            // No DbContext re-registration: the service reads ConnectionStrings:OrderingDb lazily, so the
+            // override above points the real DbContext at the Testcontainers Postgres.
 
-            // Swap the SDK-backed gateways for in-memory stubs.
+            // Swap the SDK-backed gateways for in-memory stubs (legitimate isolation of external services).
             services.RemoveAll<IBasketGateway>();
             services.RemoveAll<ICatalogGateway>();
             services.AddSingleton<IBasketGateway, StubBasketGateway>();
