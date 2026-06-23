@@ -19,6 +19,8 @@ spec:
             - { name: TENANT, value: shopa }
             - { name: ConnectionStrings__Redis, value: "redis:6379" }
             - { name: Services__Catalog__BaseAddress, value: "http://catalog" }
+            - { name: Keycloak__Authority, value: "http://keycloak.identity:8080/realms/shopa" }
+            - { name: Keycloak__ValidIssuers, value: "http://keycloak.identity:8080/realms/shopa,http://keycloak.localhost/realms/shopa" }
           readinessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 10 }
           livenessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 20, periodSeconds: 20 }
           resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }

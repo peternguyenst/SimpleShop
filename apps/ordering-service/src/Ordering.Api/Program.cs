@@ -12,8 +12,11 @@ builder.Services.AddObservability(serviceName);
 builder.Services.AddOrderingApplication();
 builder.Services.AddOrderingPersistence(builder.Configuration);
 builder.Services.AddOrderingGateways(builder.Configuration);
+// Forward the caller's JWT on service-to-service calls so ordering reads the user's basket AS the user.
+builder.Services.AddHttpClient<Basket.Sdk.BasketClient>().AddBearerForwarding();
+builder.Services.AddHttpClient<Catalog.Sdk.CatalogClient>().AddBearerForwarding();
 builder.Services.AddControllers();
-builder.Services.AddPlatformAuth();
+builder.Services.AddPlatformAuth(builder.Configuration);
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();

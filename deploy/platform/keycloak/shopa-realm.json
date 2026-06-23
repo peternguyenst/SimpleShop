@@ -1,0 +1,47 @@
+{
+  "realm": "shopa",
+  "enabled": true,
+  "sslRequired": "none",
+  "roles": {
+    "realm": [
+      { "name": "admin", "description": "Shop administrator" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "threadly-web",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost/*",
+        "http://localhost:*/*",
+        "http://shopa.threadly.local/*"
+      ],
+      "webOrigins": ["+"],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ],
+  "users": [
+    {
+      "username": "shopper",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Shop",
+      "lastName": "Per",
+      "email": "shopper@shopa.local",
+      "credentials": [ { "type": "password", "value": "password", "temporary": false } ]
+    },
+    {
+      "username": "shopadmin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Shop",
+      "lastName": "Admin",
+      "email": "shopadmin@shopa.local",
+      "credentials": [ { "type": "password", "value": "password", "temporary": false } ],
+      "realmRoles": ["admin"]
+    }
+  ]
+}

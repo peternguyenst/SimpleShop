@@ -25,6 +25,8 @@ spec:
             - { name: MigrateOnStartup, value: "true" }
             - { name: TENANT, value: shopa }
             - { name: ConnectionStrings__CatalogDb, value: "Host=postgres;Port=5432;Database=shopa_catalog;Username=catalog;Password=catalog-dev-pw" }
+            - { name: Keycloak__Authority, value: "http://keycloak.identity:8080/realms/shopa" }
+            - { name: Keycloak__ValidIssuers, value: "http://keycloak.identity:8080/realms/shopa,http://keycloak.localhost/realms/shopa" }
           readinessProbe:
             httpGet: { path: /healthz, port: 8080 }
             initialDelaySeconds: 10

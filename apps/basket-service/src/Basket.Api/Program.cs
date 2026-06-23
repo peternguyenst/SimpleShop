@@ -12,7 +12,7 @@ builder.Services.AddBasketApplication();
 builder.Services.AddBasketPersistence(builder.Configuration);
 builder.Services.AddBasketGateways(builder.Configuration);
 builder.Services.AddControllers();
-builder.Services.AddPlatformAuth();
+builder.Services.AddPlatformAuth(builder.Configuration);
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();

@@ -12,7 +12,7 @@ builder.Services.AddObservability(serviceName);
 builder.Services.AddCatalogApplication();
 builder.Services.AddCatalogInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
-builder.Services.AddPlatformAuth();
+builder.Services.AddPlatformAuth(builder.Configuration);
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();

@@ -19,6 +19,8 @@ spec:
             - { name: MigrateOnStartup, value: "true" }
             - { name: TENANT, value: shopa }
             - { name: ConnectionStrings__InventoryDb, value: "Host=postgres;Port=5432;Database=shopa_inventory;Username=catalog;Password=catalog-dev-pw" }
+            - { name: Keycloak__Authority, value: "http://keycloak.identity:8080/realms/shopa" }
+            - { name: Keycloak__ValidIssuers, value: "http://keycloak.identity:8080/realms/shopa,http://keycloak.localhost/realms/shopa" }
           readinessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 10 }
           livenessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 20, periodSeconds: 20 }
           resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
