@@ -1,0 +1,34 @@
+using Inventory.Application.Contracts.Abstractions;
+using Inventory.Application.Contracts.Inventory;
+using Inventory.Domain.Entities;
+using FluentValidation;
+
+namespace Inventory.Application.Inventory;
+
+/// <summary>
+/// Command use case: admin adjusts stock for one SKU by a signed delta. Creates the SKU row on first
+/// adjust, then the domain enforces the non-negative invariant. Returns the product's full stock view.
+/// </summary>
+public sealed class AdjustStockUseCase(
+    IValidator<AdjustStockCommand> validator,
+    IStockRepository stock,
+    IUnitOfWork uow)
+{
+    public async Task<InventoryDto> ExecuteAsync(AdjustStockCommand cmd, CancellationToken ct = default)
+    {
+        await validator.ValidateAndThrowAsync(cmd, ct);
+
+        var item = await stock.GetBySkuAsync(cmd.ProductId, cmd.Size, ct);
+        if (item is null)
+        {
+            item = StockItem.Create(cmd.ProductId, cmd.Size);
+            await stock.AddAsync(item, ct);
+        }
+
+        item.Adjust(cmd.Delta);
+        await uow.SaveChangesAsync(ct);
+
+        var items = await stock.GetByProductAsync(cmd.ProductId, ct);
+        return InventoryDto.FromDomain(cmd.ProductId, items);
+    }
+}

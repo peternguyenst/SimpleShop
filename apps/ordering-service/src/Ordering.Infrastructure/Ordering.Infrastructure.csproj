@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ordering.Application.Contracts\Ordering.Application.Contracts.csproj" />
+    <!-- Cross-service: typed clients consumed via the sibling SDKs (resolved at the Integrate build). -->
+    <ProjectReference Include="..\..\..\catalog-service\src\Catalog.Sdk\Catalog.Sdk.csproj" />
+    <ProjectReference Include="..\..\..\basket-service\src\Basket.Sdk\Basket.Sdk.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Threadly.Shared.Kernel" Version="1.0.0" />
+    <PackageReference Include="Threadly.Shared.Auth" Version="1.0.0" />
+    <PackageReference Include="Threadly.Shared.Messaging" Version="1.0.0" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.2" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

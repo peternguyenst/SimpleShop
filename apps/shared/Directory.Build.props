@@ -1,0 +1,18 @@
+<Project>
+
+  <!-- Common packaging metadata for all Shared.* libraries.
+       They are consumed as versioned NuGet packages (Threadly.<ProjectName>), not project references. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>Threadly.$(MSBuildProjectName)</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Threadly</Authors>
+    <Company>Threadly</Company>
+    <Description>Threadly shared library: $(MSBuildProjectName).</Description>
+    <RepositoryUrl>https://github.com/peternguyenst/SimpleShop</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/peternguyenst/SimpleShop</PackageProjectUrl>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)..\..\nuget-local</PackageOutputPath>
+  </PropertyGroup>
+
+</Project>

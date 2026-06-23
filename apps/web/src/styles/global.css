@@ -1,0 +1,137 @@
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: var(--lh-body);
+  color: var(--color-ink);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* --- Layout helpers --- */
+.container {
+  max-width: var(--maxw);
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+  width: 100%;
+}
+
+.page {
+  padding-block: var(--space-5);
+}
+
+.section-title {
+  font-size: var(--fs-lg);
+  text-align: center;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  margin-bottom: var(--space-4);
+}
+
+.muted {
+  color: var(--color-ink-faint);
+}
+
+/* --- Buttons --- */
+.btn {
+  display: inline-block;
+  border: 1px solid var(--color-ink);
+  background: var(--color-ink);
+  color: #fff;
+  padding: 0.85rem 1.75rem;
+  font-size: var(--fs-sm);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  border-radius: var(--radius);
+  transition: background var(--transition), color var(--transition);
+}
+.btn:hover {
+  background: var(--color-accent-deep);
+  border-color: var(--color-accent-deep);
+}
+.btn--ghost {
+  background: transparent;
+  color: var(--color-ink);
+}
+.btn--ghost:hover {
+  background: var(--color-ink);
+  color: #fff;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* --- SALE badge: the only place red/coral appears --- */
+.sale-badge {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  background: var(--color-sale);
+  color: #fff;
+  font-size: var(--fs-xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius);
+}
+
+.price--sale {
+  color: var(--color-sale);
+  font-weight: 600;
+}
+.price--was {
+  color: var(--color-ink-faint);
+  text-decoration: line-through;
+  margin-right: var(--space-2);
+}
+
+/* --- Generic states --- */
+.state {
+  text-align: center;
+  padding-block: var(--space-6);
+  color: var(--color-ink-soft);
+}
+.state--error {
+  color: var(--color-sale);
+}

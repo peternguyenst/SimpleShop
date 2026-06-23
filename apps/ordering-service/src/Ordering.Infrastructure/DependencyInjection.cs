@@ -1,0 +1,58 @@
+using Basket.Sdk;
+using Catalog.Sdk;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Ordering.Application.Contracts.Abstractions;
+using Ordering.Infrastructure.Gateways;
+using Ordering.Infrastructure.Messaging;
+using Ordering.Infrastructure.Persistence;
+using Ordering.Infrastructure.Persistence.Repositories;
+using Shared.Messaging;
+
+namespace Ordering.Infrastructure;
+
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Wires EF Core (Postgres), repositories, the unit of work and the outbox (over the DbContext).
+    /// Shared by the Api (full) and the Worker (persistence + outbox) composition roots.
+    /// </summary>
+    public static IServiceCollection AddOrderingPersistence(this IServiceCollection services, IConfiguration config)
+    {
+        var connectionString = config.GetConnectionString("OrderingDb")
+            ?? throw new InvalidOperationException("Connection string 'OrderingDb' is not configured.");
+
+        services.AddDbContext<OrderingDbContext>(options => options.UseNpgsql(connectionString));
+
+        services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+
+        // One implementation serves both the producer (IOutbox) and dispatcher (IOutboxStore) sides.
+        services.AddScoped<OutboxStore>();
+        services.AddScoped<IOutbox>(sp => sp.GetRequiredService<OutboxStore>());
+        services.AddScoped<IOutboxStore>(sp => sp.GetRequiredService<OutboxStore>());
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the cross-service gateways backed by the sibling typed clients (Catalog.Sdk, Basket.Sdk).
+    /// Only the Api needs these (checkout); the Worker does not call out to other services.
+    /// </summary>
+    public static IServiceCollection AddOrderingGateways(this IServiceCollection services, IConfiguration config)
+    {
+        var catalogBaseAddress = config["Services:Catalog:BaseAddress"]
+            ?? throw new InvalidOperationException("'Services:Catalog:BaseAddress' is not configured.");
+        var basketBaseAddress = config["Services:Basket:BaseAddress"]
+            ?? throw new InvalidOperationException("'Services:Basket:BaseAddress' is not configured.");
+
+        services.AddCatalogClient(catalogBaseAddress);
+        services.AddBasketClient(basketBaseAddress);
+
+        services.AddScoped<ICatalogGateway, CatalogGateway>();
+        services.AddScoped<IBasketGateway, BasketGateway>();
+
+        return services;
+    }
+}

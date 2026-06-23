@@ -1,0 +1,25 @@
+# .NET build output
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Local NuGet feed (build artifacts; the packages also live in GitHub Packages)
+nuget-local/
+
+# Node / Vite (UI)
+node_modules/
+dist/
+.vite/
+
+# Secrets / env
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.swp

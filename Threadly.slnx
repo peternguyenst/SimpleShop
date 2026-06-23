@@ -1,0 +1,57 @@
+<Solution>
+  <Folder Name="/apps/" />
+  <Folder Name="/apps/basket-service/" />
+  <Folder Name="/apps/basket-service/src/">
+    <Project Path="apps/basket-service/src/Basket.Api/Basket.Api.csproj" />
+    <Project Path="apps/basket-service/src/Basket.Application.Contracts/Basket.Application.Contracts.csproj" />
+    <Project Path="apps/basket-service/src/Basket.Application/Basket.Application.csproj" />
+    <Project Path="apps/basket-service/src/Basket.Domain/Basket.Domain.csproj" />
+    <Project Path="apps/basket-service/src/Basket.Infrastructure/Basket.Infrastructure.csproj" />
+    <Project Path="apps/basket-service/src/Basket.Sdk/Basket.Sdk.csproj" />
+  </Folder>
+  <Folder Name="/apps/basket-service/tests/">
+    <Project Path="apps/basket-service/tests/Basket.IntegrationTests/Basket.IntegrationTests.csproj" />
+    <Project Path="apps/basket-service/tests/Basket.UnitTests/Basket.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/apps/catalog-service/" />
+  <Folder Name="/apps/catalog-service/src/">
+    <Project Path="apps/catalog-service/src/Catalog.Api/Catalog.Api.csproj" />
+    <Project Path="apps/catalog-service/src/Catalog.Application.Contracts/Catalog.Application.Contracts.csproj" />
+    <Project Path="apps/catalog-service/src/Catalog.Application/Catalog.Application.csproj" />
+    <Project Path="apps/catalog-service/src/Catalog.Domain/Catalog.Domain.csproj" />
+    <Project Path="apps/catalog-service/src/Catalog.Infrastructure/Catalog.Infrastructure.csproj" />
+    <Project Path="apps/catalog-service/src/Catalog.Sdk/Catalog.Sdk.csproj" />
+  </Folder>
+  <Folder Name="/apps/catalog-service/tests/">
+    <Project Path="apps/catalog-service/tests/Catalog.IntegrationTests/Catalog.IntegrationTests.csproj" />
+    <Project Path="apps/catalog-service/tests/Catalog.UnitTests/Catalog.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/apps/inventory-service/" />
+  <Folder Name="/apps/inventory-service/src/">
+    <Project Path="apps/inventory-service/src/Inventory.Api/Inventory.Api.csproj" />
+    <Project Path="apps/inventory-service/src/Inventory.Application.Contracts/Inventory.Application.Contracts.csproj" />
+    <Project Path="apps/inventory-service/src/Inventory.Application/Inventory.Application.csproj" />
+    <Project Path="apps/inventory-service/src/Inventory.Domain/Inventory.Domain.csproj" />
+    <Project Path="apps/inventory-service/src/Inventory.Infrastructure/Inventory.Infrastructure.csproj" />
+    <Project Path="apps/inventory-service/src/Inventory.Sdk/Inventory.Sdk.csproj" />
+    <Project Path="apps/inventory-service/src/Inventory.Worker/Inventory.Worker.csproj" />
+  </Folder>
+  <Folder Name="/apps/inventory-service/tests/">
+    <Project Path="apps/inventory-service/tests/Inventory.IntegrationTests/Inventory.IntegrationTests.csproj" />
+    <Project Path="apps/inventory-service/tests/Inventory.UnitTests/Inventory.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/apps/ordering-service/" />
+  <Folder Name="/apps/ordering-service/src/">
+    <Project Path="apps/ordering-service/src/Ordering.Api/Ordering.Api.csproj" />
+    <Project Path="apps/ordering-service/src/Ordering.Application.Contracts/Ordering.Application.Contracts.csproj" />
+    <Project Path="apps/ordering-service/src/Ordering.Application/Ordering.Application.csproj" />
+    <Project Path="apps/ordering-service/src/Ordering.Domain/Ordering.Domain.csproj" />
+    <Project Path="apps/ordering-service/src/Ordering.Infrastructure/Ordering.Infrastructure.csproj" />
+    <Project Path="apps/ordering-service/src/Ordering.Sdk/Ordering.Sdk.csproj" />
+    <Project Path="apps/ordering-service/src/Ordering.Worker/Ordering.Worker.csproj" />
+  </Folder>
+  <Folder Name="/apps/ordering-service/tests/">
+    <Project Path="apps/ordering-service/tests/Ordering.IntegrationTests/Ordering.IntegrationTests.csproj" />
+    <Project Path="apps/ordering-service/tests/Ordering.UnitTests/Ordering.UnitTests.csproj" />
+  </Folder>
+</Solution>
