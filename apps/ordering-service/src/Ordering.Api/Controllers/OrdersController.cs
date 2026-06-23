@@ -24,14 +24,10 @@ public class OrdersController(
     public async Task<IActionResult> Place(
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken ct)
     {
-        // [Authorize] guarantees an authenticated principal, but a token without a 'sub' claim has no
-        // user id — that's an invalid identity, so map it to 401 before invoking the use case.
-        if (currentUser.UserId is not { } userId) return Unauthorized();
-
         // The key is required; a blank/missing header fails validation → 400. A replay returns 200 with the
-        // original order; a first creation returns 201.
+        // original order; a first creation returns 201. GetUserId() throws → 401 if the token has no user id.
         var result = await placeOrder.ExecuteAsync(
-            new PlaceOrderCommand(userId, idempotencyKey ?? string.Empty), ct);
+            new PlaceOrderCommand(currentUser.GetUserId(), idempotencyKey ?? string.Empty), ct);
 
         return result.Created
             ? CreatedAtRoute("GetOrderById", new { id = result.Order.Id }, result.Order)
@@ -41,18 +37,14 @@ public class OrdersController(
     [HttpGet("{id:guid}", Name = "GetOrderById")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Unauthorized();
-
-        var order = await getOrder.ExecuteAsync(new GetOrderQuery(id, userId), ct);
+        var order = await getOrder.ExecuteAsync(new GetOrderQuery(id, currentUser.GetUserId()), ct);
         return order is null ? NotFound() : Ok(order);
     }
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct)
     {
-        if (currentUser.UserId is not { } userId) return Unauthorized();
-
-        var orders = await listOrders.ExecuteAsync(new ListOrdersQuery(userId), ct);
+        var orders = await listOrders.ExecuteAsync(new ListOrdersQuery(currentUser.GetUserId()), ct);
         return Ok(orders);
     }
 }

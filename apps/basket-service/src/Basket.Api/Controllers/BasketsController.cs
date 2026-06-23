@@ -21,7 +21,8 @@ public class BasketsController(
     RemoveItemUseCase removeItem,
     ClearBasketUseCase clearBasket) : ControllerBase
 {
-    private string UserId => currentUser.UserId!;
+    // Resolves the caller's id; GetUserId() throws → 401 via Shared.Auth's handler if the token has none.
+    private string UserId => currentUser.GetUserId();
 
     [HttpGet("me")]
     public async Task<IActionResult> GetMine(CancellationToken ct)
