@@ -9,8 +9,10 @@
 The dual-write problem: you must not "save the order" and "publish the event" as two independent steps — a crash between them loses or fabricates an event.
 
 - On checkout, in **one DB transaction**: persist the `Order` **and** insert the `OrderPlaced` event into an **`outbox`** table (carrying a stable `eventId`).
-- A background **dispatcher** polls unsent outbox rows, publishes to Kafka, marks them sent; retries on failure.
+- A background **dispatcher** claims unsent rows with **`FOR UPDATE SKIP LOCKED`** in one transaction, publishes to Kafka, marks them sent, commits; retries on failure. The row-lock makes the dispatcher safe at **any** replica count (concurrent dispatchers skip each other's rows).
 - Guarantee: the event is published **iff** the business change committed. No lost events, no phantom events.
+
+> A second consumer of `OrderPlaced` is **basket-service** (a Basket.Worker), which clears the buyer's cart. Clearing is idempotent by nature (deleting a missing key is a no-op), so it needs no inbox.
 
 ## Consumer side — Inbox + dedup + idempotency (inventory-service)
 

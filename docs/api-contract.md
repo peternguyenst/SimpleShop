@@ -76,12 +76,14 @@ Checkout reads the basket via **Basket.Sdk**, validates products via **Catalog.S
 
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
-| POST | `/orders` | — (caller's basket) | 201 `OrderResponse` (Location) | 400 (empty basket / invalid) |
+| POST | `/orders` | — (caller's basket); **`Idempotency-Key` header required** | **201** new (Location) / **200** replay | 400 (empty basket / missing key) |
 | GET | `/orders/{id}` | — | 200 `OrderResponse` | 404 (or not caller's) |
 | GET | `/orders` | — | 200 `OrderResponse[]` (caller's orders) | — |
 
+**Idempotent checkout:** the client sends an `Idempotency-Key` header per attempt; the same key returns the original order (200) instead of a duplicate (first create = 201) — safe against retries/double-submit. The basket is also cleared reliably by basket-service consuming `OrderPlaced`, so a failed synchronous clear can't strand the cart.
+
 ```jsonc
-// checkout takes no body — user = token sub, basket fetched via Basket.Sdk
+// checkout takes no body — user = token sub (+ Idempotency-Key header), basket fetched via Basket.Sdk
 OrderResponse   { id, userId, status, placedAt,
                   lines: [{ productId, productName, size, unitPrice, quantity, lineTotal }],
                   total }

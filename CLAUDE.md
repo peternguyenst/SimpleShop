@@ -34,7 +34,7 @@ Each service follows Clean Architecture:
 | `<Svc>.Worker` *(only services with async messaging)* | headless host (`BackgroundService`) running Kafka consumer + outbox dispatcher; own `Dockerfile`. **Runs warm (`min=1`)**, scales independently from the Api | Application, Infrastructure, Shared.Messaging, Shared.Telemetry |
 | `<Svc>.Sdk` | Typed `HttpClient` + request/response contracts + `Add<Svc>Client()` extension | (standalone — contracts only) |
 
-The `Worker` is a **second composition root** over the same core projects (no logic duplication). Only `ordering` (outbox dispatcher) and `inventory` (OrderPlaced consumer) need one; `catalog`/`basket` are API-only.
+The `Worker` is a **second composition root** over the same core projects (no logic duplication). `ordering` (outbox dispatcher), `inventory` (OrderPlaced→stock consumer), and `basket` (OrderPlaced→clear-cart consumer) each have one; only `catalog` is API-only.
 
 **Shared libraries** (`apps/shared/`) are split by concern so each layer pulls only the dependencies it needs — no catch-all "Shared" junk drawer:
 
