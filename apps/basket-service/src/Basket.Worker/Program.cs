@@ -17,7 +17,8 @@ builder.Services.AddObservability(serviceName);
 builder.Services.AddBasketPersistence(builder.Configuration);
 
 // Kafka consumer for OrderPlaced + the idempotent clear handler (delete is naturally idempotent → no inbox).
-var brokers = builder.Configuration["Kafka:Brokers"] ?? "localhost:9092";
+var brokers = builder.Configuration["Kafka:Brokers"]
+    ?? throw new InvalidOperationException("'Kafka:Brokers' is not configured.");
 builder.Services.AddKafkaConsumer<OrderPlacedEvent, ClearBasketOnOrderPlacedHandler>(
     topic: "threadly.order-placed",
     group: "basket-service",

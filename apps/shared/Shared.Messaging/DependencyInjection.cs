@@ -7,6 +7,7 @@ public static class DependencyInjection
     /// <summary>Registers the Kafka producer + <see cref="IEventPublisher"/>.</summary>
     public static IServiceCollection AddKafkaMessaging(this IServiceCollection services, string brokers)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(brokers);
         services.AddSingleton(new KafkaOptions { Brokers = brokers });
         services.AddSingleton<IEventPublisher, KafkaEventPublisher>();
         return services;
@@ -14,10 +15,11 @@ public static class DependencyInjection
 
     /// <summary>Registers a hosted Kafka consumer for <typeparamref name="TEvent"/> + its handler.</summary>
     public static IServiceCollection AddKafkaConsumer<TEvent, THandler>(
-        this IServiceCollection services, string topic, string group, string? brokers = null)
+        this IServiceCollection services, string topic, string group, string brokers)
         where TEvent : IntegrationEvent
         where THandler : class, IIntegrationEventHandler<TEvent>
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(brokers);
         services.AddScoped<IIntegrationEventHandler<TEvent>, THandler>();
         // Default processor: invoke the handler directly (no DB inbox). A Postgres consumer overrides this
         // with a transactional inbox processor (last registration wins).
@@ -26,7 +28,7 @@ public static class DependencyInjection
         {
             Topic = topic,
             GroupId = group,
-            Brokers = brokers ?? "localhost:9092"
+            Brokers = brokers
         });
         services.AddHostedService<KafkaConsumerService<TEvent>>();
         return services;

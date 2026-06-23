@@ -29,7 +29,7 @@ public static class DependencyInjection
     /// in the DbContext's model.
     /// </summary>
     public static IServiceCollection AddPostgresInboxConsumer<TEvent, THandler, TContext>(
-        this IServiceCollection services, string topic, string group, string? brokers = null)
+        this IServiceCollection services, string topic, string group, string brokers)
         where TEvent : IntegrationEvent
         where THandler : class, IIntegrationEventHandler<TEvent>
         where TContext : DbContext

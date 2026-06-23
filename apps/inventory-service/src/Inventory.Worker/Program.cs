@@ -20,7 +20,8 @@ builder.Services.AddInventoryInfrastructure(builder.Configuration);
 
 // Kafka consumer for OrderPlaced with a TRANSPARENT transactional inbox: dedup + the handler's stock
 // decrement commit in one transaction (Shared.Messaging.Postgres). The handler is unaware of the inbox.
-var brokers = builder.Configuration["Kafka:Brokers"] ?? "localhost:9092";
+var brokers = builder.Configuration["Kafka:Brokers"]
+    ?? throw new InvalidOperationException("'Kafka:Brokers' is not configured.");
 builder.Services.AddPostgresInboxConsumer<OrderPlacedEvent, OrderPlacedHandler, InventoryDbContext>(
     topic: "threadly.order-placed",
     group: "inventory-service",
