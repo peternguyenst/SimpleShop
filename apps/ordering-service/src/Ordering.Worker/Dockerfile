@@ -24,7 +24,8 @@ COPY apps/catalog-service/src/Catalog.Sdk/ apps/catalog-service/src/Catalog.Sdk/
 COPY apps/basket-service/src/Basket.Sdk/   apps/basket-service/src/Basket.Sdk/
 RUN dotnet publish apps/ordering-service/src/Ordering.Worker/Ordering.Worker.csproj -c Release -o /app/publish /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0 AS final
+# aspnet (not runtime) base: the worker references Microsoft.AspNetCore.App transitively via Shared.Telemetry.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "Ordering.Worker.dll"]

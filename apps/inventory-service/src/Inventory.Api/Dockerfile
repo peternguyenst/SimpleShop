@@ -9,6 +9,7 @@ COPY apps/inventory-service/src/Inventory.Application/Inventory.Application.cspr
 COPY apps/inventory-service/src/Inventory.Infrastructure/Inventory.Infrastructure.csproj            apps/inventory-service/src/Inventory.Infrastructure/
 COPY apps/inventory-service/src/Inventory.Api/Inventory.Api.csproj                                  apps/inventory-service/src/Inventory.Api/
 COPY nuget.config nuget.config
+COPY nuget-local/ nuget-local/
 RUN dotnet restore apps/inventory-service/src/Inventory.Api/Inventory.Api.csproj
 
 # Copy the rest and publish.

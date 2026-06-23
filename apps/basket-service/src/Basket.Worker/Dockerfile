@@ -11,6 +11,7 @@ COPY apps/basket-service/src/Basket.Infrastructure/Basket.Infrastructure.csproj 
 COPY apps/basket-service/src/Basket.Worker/Basket.Worker.csproj                              apps/basket-service/src/Basket.Worker/
 COPY apps/catalog-service/src/Catalog.Sdk/Catalog.Sdk.csproj                                 apps/catalog-service/src/Catalog.Sdk/
 COPY nuget.config nuget.config
+COPY nuget-local/ nuget-local/
 RUN dotnet restore apps/basket-service/src/Basket.Worker/Basket.Worker.csproj
 
 # Copy the rest and publish.
@@ -18,7 +19,8 @@ COPY apps/basket-service/ apps/basket-service/
 COPY apps/catalog-service/src/Catalog.Sdk/ apps/catalog-service/src/Catalog.Sdk/
 RUN dotnet publish apps/basket-service/src/Basket.Worker/Basket.Worker.csproj -c Release -o /app/publish /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0 AS final
+# aspnet (not runtime) base: the worker references Microsoft.AspNetCore.App transitively via Shared.Telemetry.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "Basket.Worker.dll"]
