@@ -20,11 +20,20 @@ public interface IOutbox
     Task EnqueueAsync(IntegrationEvent evt, CancellationToken ct = default);
 }
 
-/// <summary>Reads/marks outbox rows for the dispatcher. Impl in service Infra (over its DbContext).</summary>
+/// <summary>
+/// Dispatcher side of the outbox. Impl in service Infra (over its DbContext). A single transactional
+/// method claims a batch with row-level locks (FOR UPDATE SKIP LOCKED), publishes each row, marks it
+/// sent, and commits — so multiple dispatcher replicas never double-publish the same row.
+/// </summary>
 public interface IOutboxStore
 {
-    Task<IReadOnlyList<OutboxMessage>> GetPendingAsync(int batchSize, CancellationToken ct = default);
-    Task MarkSentAsync(Guid id, CancellationToken ct = default);
+    /// <summary>
+    /// Atomically claim up to <paramref name="batchSize"/> pending rows (skipping rows another dispatcher
+    /// has locked), publish each via <paramref name="publishAsync"/>, mark them sent, and commit.
+    /// Returns the number processed.
+    /// </summary>
+    Task<int> ProcessPendingAsync(
+        int batchSize, Func<OutboxMessage, CancellationToken, Task> publishAsync, CancellationToken ct = default);
 }
 
 public sealed class OutboxDispatcherOptions
@@ -49,12 +58,10 @@ public sealed class OutboxDispatcher(
             {
                 using var scope = scopeFactory.CreateScope();
                 var store = scope.ServiceProvider.GetRequiredService<IOutboxStore>();
-                var pending = await store.GetPendingAsync(options.BatchSize, stoppingToken);
-                foreach (var msg in pending)
-                {
-                    await publisher.PublishRawAsync(options.Topic, msg.Id.ToString(), msg.Payload, msg.Type, stoppingToken);
-                    await store.MarkSentAsync(msg.Id, stoppingToken);
-                }
+                await store.ProcessPendingAsync(
+                    options.BatchSize,
+                    (msg, ct) => publisher.PublishRawAsync(options.Topic, msg.Id.ToString(), msg.Payload, msg.Type, ct),
+                    stoppingToken);
             }
             catch (OperationCanceledException) { break; }
             catch (Exception ex) { logger.LogError(ex, "Outbox dispatch failed; will retry"); }

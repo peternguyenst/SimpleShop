@@ -12,8 +12,9 @@ namespace Ordering.Infrastructure.Messaging;
 /// <see cref="OutboxMessage"/> to the same DbContext, so the order rows and the event row commit
 /// atomically when the unit of work saves.</para>
 ///
-/// <para><see cref="IOutboxStore"/> (dispatcher side) is used by the OutboxDispatcher in Ordering.Worker
-/// to read unsent rows and mark them sent after a successful Kafka publish.</para>
+/// <para><see cref="IOutboxStore"/> (dispatcher side) is used by the OutboxDispatcher in Ordering.Worker:
+/// it claims unsent rows with FOR UPDATE SKIP LOCKED, publishes them, and marks them sent in one
+/// transaction — concurrency-safe across multiple worker replicas.</para>
 /// </summary>
 public sealed class OutboxStore(OrderingDbContext db) : IOutbox, IOutboxStore
 {
@@ -36,22 +37,31 @@ public sealed class OutboxStore(OrderingDbContext db) : IOutbox, IOutboxStore
     }
 
     // ---- dispatcher side (IOutboxStore) ----
-    // NOTE: GetPendingAsync does NOT lock rows (no FOR UPDATE SKIP LOCKED). This is safe ONLY because the
-    // dispatcher runs at minReplicaCount: 1 (see docs/messaging.md). If Ordering.Worker is ever scaled >1,
-    // concurrent dispatchers would double-publish rows — add row-locking first (Kafka is at-least-once and
-    // inventory's inbox dedups, so it's not catastrophic, but don't rely on that).
-    public async Task<IReadOnlyList<OutboxMessage>> GetPendingAsync(int batchSize, CancellationToken ct = default) =>
-        await db.OutboxMessages
-            .Where(m => m.ProcessedAt == null)
-            .OrderBy(m => m.OccurredAt)
-            .Take(batchSize)
+    // Claims a batch with FOR UPDATE SKIP LOCKED inside one transaction, publishes each row, marks it sent,
+    // and commits. Concurrent dispatchers skip each other's locked rows, so Ordering.Worker is safe at ANY
+    // replica count (the lock is held across the publish; batches are small + the poll interval is short).
+    public async Task<int> ProcessPendingAsync(
+        int batchSize, Func<OutboxMessage, CancellationToken, Task> publishAsync, CancellationToken ct = default)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var pending = await db.OutboxMessages
+            .FromSqlInterpolated(
+                $@"SELECT * FROM outbox_messages
+                   WHERE ""ProcessedAt"" IS NULL
+                   ORDER BY ""OccurredAt""
+                   LIMIT {batchSize}
+                   FOR UPDATE SKIP LOCKED")
             .ToListAsync(ct);
 
-    public async Task MarkSentAsync(Guid id, CancellationToken ct = default)
-    {
-        var message = await db.OutboxMessages.FirstOrDefaultAsync(m => m.Id == id, ct);
-        if (message is null) return;
-        message.ProcessedAt = DateTimeOffset.UtcNow;
-        await db.SaveChangesAsync(ct);
+        foreach (var msg in pending)
+        {
+            await publishAsync(msg, ct);
+            msg.ProcessedAt = DateTimeOffset.UtcNow;
+        }
+
+        if (pending.Count > 0) await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return pending.Count;
     }
 }
