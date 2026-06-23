@@ -1,0 +1,29 @@
+# Threadly local cluster (kind). Create with:
+#   kind create cluster --name threadly --config deploy/cluster/kind-config.yaml
+#
+# Why these settings:
+# - 1 control-plane + 2 workers → a realistic multi-node cluster (scheduling, spread, node labels).
+#   Trim to a single worker if you want it lighter; you have the RAM for 3 nodes.
+# - ingress-ready label + 80/443 port mappings → Kong (installed as the ingress) becomes reachable
+#   at http://localhost / https://localhost on the host. If 80/443 are taken on your machine,
+#   change the hostPort values (e.g. 8080/8443) and hit the cluster there instead.
+apiVersion: kind.x-k8s.io/v1alpha4
+kind: Cluster
+name: threadly
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      - containerPort: 80
+        hostPort: 80
+        protocol: TCP
+      - containerPort: 443
+        hostPort: 443
+        protocol: TCP
+  - role: worker
+  - role: worker
