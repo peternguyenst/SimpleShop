@@ -1,0 +1,23 @@
+# Expose Keycloak to the browser for the OIDC flow. Host keycloak.localhost (Playwright maps it to
+# 127.0.0.1; for manual use add a hosts entry). The realm issuer http://keycloak.localhost/realms/shopa
+# is already in the services' ValidIssuers.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: keycloak
+  namespace: identity
+  annotations:
+    konghq.com/strip-path: "false"
+spec:
+  ingressClassName: kong
+  rules:
+    - host: keycloak.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: keycloak
+                port:
+                  number: 8080

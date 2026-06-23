@@ -14,7 +14,7 @@ export function App() {
       <Route element={<Layout />}>
         {/* Public browse */}
         <Route path="/" element={<Home />} />
-        <Route path="/products/:id" element={<Product />} />
+        <Route path="/product/:id" element={<Product />} />
 
         {/* Behind RequireAuth */}
         <Route

@@ -8,7 +8,7 @@ export function ProductCard({ product }: { product: ProductResponse }) {
   const onSale = product.category?.toLowerCase() === "sale";
 
   return (
-    <Link to={`/products/${product.id}`} className={styles.card}>
+    <Link to={`/product/${product.id}`} className={styles.card}>
       <div className={styles.imageWrap}>
         {onSale ? <span className="sale-badge">Sale</span> : null}
         <img

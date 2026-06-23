@@ -53,7 +53,12 @@ export const baskets = {
 export const orders = {
   async place(): Promise<OrderResponse> {
     // Checkout takes no body — the user is the token sub, basket fetched server-side.
-    const { data } = await http.post<OrderResponse>("/orders", {});
+    // ordering requires an Idempotency-Key (replay-safe checkout); one per attempt.
+    const { data } = await http.post<OrderResponse>(
+      "/orders",
+      {},
+      { headers: { "Idempotency-Key": crypto.randomUUID() } },
+    );
     return data;
   },
   async get(id: string): Promise<OrderResponse> {

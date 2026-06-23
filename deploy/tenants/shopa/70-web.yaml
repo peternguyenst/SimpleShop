@@ -1,0 +1,64 @@
+# Threadly storefront (React/Vite served by nginx). Reached at http://localhost/ through Kong.
+# Catch-all "/" route — the API prefixes (/products, /baskets, /orders, /inventory) have longer paths
+# so Kong routes them to the services first; everything else (/, /product/:id, /cart, /checkout,
+# /auth/callback, assets) falls through to the SPA.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: shopa
+  labels: { app: web }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: web }
+  template:
+    metadata:
+      labels: { app: web }
+    spec:
+      containers:
+        - name: web
+          image: threadly/web:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /, port: 8080 }
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: shopa
+spec:
+  selector: { app: web }
+  ports:
+    - { name: http, port: 80, targetPort: 8080 }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: shopa
+  annotations:
+    konghq.com/strip-path: "false"
+spec:
+  ingressClassName: kong
+  rules:
+    # Hostless (wildcard) so it sits at the same host-specificity as the API Ingresses; then Kong's
+    # path-length priority routes /products,/baskets,/orders,/inventory to the services and everything
+    # else (/, /product/:id, /cart, /checkout, /auth/callback, assets) to the SPA.
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80
