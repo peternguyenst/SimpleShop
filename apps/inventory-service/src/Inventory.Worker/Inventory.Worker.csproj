@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <PackageReference Include="Threadly.Shared.Messaging" Version="1.0.0" />
+    <PackageReference Include="Threadly.Shared.Telemetry" Version="1.0.0" />
   </ItemGroup>
 
 </Project>
