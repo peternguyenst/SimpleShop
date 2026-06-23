@@ -23,6 +23,8 @@ public class InventoryDbContext(DbContextOptions<InventoryDbContext> options) : 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(InventoryDbContext).Assembly);
+        // The inbox table mapping lives in Shared.Messaging.Postgres (not this assembly) -> apply explicitly.
+        modelBuilder.ApplyConfiguration(new Shared.Messaging.Postgres.InboxMessageConfiguration());
         base.OnModelCreating(modelBuilder);
     }
 }

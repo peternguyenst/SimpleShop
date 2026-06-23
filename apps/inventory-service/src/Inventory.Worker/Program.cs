@@ -1,7 +1,7 @@
 using Inventory.Application.Inventory;
 using Inventory.Infrastructure;
 using Inventory.Infrastructure.Persistence;
-using Shared.Messaging;
+using Shared.Messaging.Postgres;
 using Shared.Telemetry;
 
 // Second composition root (alongside Inventory.Api) over the same core projects. The Worker is a
@@ -15,13 +15,13 @@ var serviceName = builder.Configuration["OpenTelemetry:ServiceName"] ?? "invento
 // trace (ordering -> Kafka -> inventory). Without it the trace breaks exactly at the consumer.
 builder.Services.AddObservability(serviceName);
 
-// EF Core + repositories + the inbox/dedup store (over InventoryDbContext).
+// EF Core + repositories (over InventoryDbContext).
 builder.Services.AddInventoryInfrastructure(builder.Configuration);
 
-// Kafka consumer for OrderPlaced + its idempotent handler. AddKafkaConsumer registers the handler
-// (IIntegrationEventHandler<OrderPlacedEvent> -> OrderPlacedHandler) and the hosted consumer service.
+// Kafka consumer for OrderPlaced with a TRANSPARENT transactional inbox: dedup + the handler's stock
+// decrement commit in one transaction (Shared.Messaging.Postgres). The handler is unaware of the inbox.
 var brokers = builder.Configuration["Kafka:Brokers"] ?? "localhost:9092";
-builder.Services.AddKafkaConsumer<OrderPlacedEvent, OrderPlacedHandler>(
+builder.Services.AddPostgresInboxConsumer<OrderPlacedEvent, OrderPlacedHandler, InventoryDbContext>(
     topic: "threadly.order-placed",
     group: "inventory-service",
     brokers: brokers);
