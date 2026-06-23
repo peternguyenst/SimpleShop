@@ -27,6 +27,14 @@ At-least-once means the same event can arrive twice. Make reprocessing a no-op �
 - **`Shared.Messaging.Postgres`** (EF + Npgsql): the `OutboxMessage`/`InboxMessage` **EF configs**, the generic `EfOutboxStore<TContext>` (dispatcher, `FOR UPDATE SKIP LOCKED`) and `EfInboxStore<TContext>`, the **outbox SaveChanges interceptor**, and the **transactional inbox processor**. Kept a separate package so Redis-only consumers don't drag in EF.
 - A service just **registers** it — `AddPostgresOutbox<TContext>()` (producer) / `AddPostgresInboxConsumer<TEvent,THandler,TContext>()` (consumer) — and applies the EF configs in its `DbContext`. No per-service outbox/inbox implementation.
 
+## Scaling the dispatch — CDC scale-path (documented, not built)
+
+The current dispatcher (poll + `FOR UPDATE SKIP LOCKED`) is correct and simple, and it scales fine at this system's throughput. The lock is **row-level and short** (held only for claim→publish→mark), it's Postgres's recommended idiom for concurrent queue consumers, and it lets N dispatcher replicas run safely. At genuinely **high throughput** the real costs are the constant **polling** and the outbox table being a read+write hot spot — *not* the lock itself.
+
+The canonical lock-free, poll-free evolution is **CDC (log-tailing)**: the app keeps writing outbox rows inside the business transaction, and **Debezium** (Kafka Connect) tails the Postgres **WAL** through a logical replication slot and publishes them (the Debezium *outbox event router*). No `SELECT … FOR UPDATE`, no poll loop, dispatch fully decoupled from the table. Cost: extra infra — Kafka Connect + Debezium + a logical replication slot. **Not built now**; it's the explicit scale-path for when polling/locking becomes the bottleneck. (Cheaper intermediate: keep `SKIP LOCKED` but add `LISTEN/NOTIFY` to drop polling latency, or run a single dispatcher to avoid the lock at the cost of HA.)
+
+The **inbox needs no such change — it's already lock-free**: dedup is the `eventId` primary key (insert-on-process; a duplicate delivery hits the unique constraint and is treated as a no-op), not a row lock.
+
 ## Deployment shape — Worker ≠ Api
 
 Background processing lives in a **separate `<Svc>.Worker`** deployment (a `dotnet new worker` host, a second composition root over the same core projects), **not** inside the Api:
