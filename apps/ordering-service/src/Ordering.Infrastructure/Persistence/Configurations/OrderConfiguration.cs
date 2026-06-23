@@ -15,8 +15,12 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.UserId).HasMaxLength(StringLengths.Medium).IsRequired();
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(StringLengths.Tiny).IsRequired();
         builder.Property(o => o.PlacedAt).IsRequired();
+        builder.Property(o => o.IdempotencyKey).HasMaxLength(StringLengths.Short);
 
         builder.HasIndex(o => o.UserId);
+        // Unique so the same checkout (Idempotency-Key) can't create two orders. Nullable column ->
+        // Postgres allows multiple NULLs (non-checkout orders), only non-null keys must be unique.
+        builder.HasIndex(o => o.IdempotencyKey).IsUnique();
 
         // Lines are an owned collection -> a child table keyed back to the order.
         builder.OwnsMany(o => o.Lines, line =>

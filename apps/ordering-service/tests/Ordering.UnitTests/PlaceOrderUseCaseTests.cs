@@ -33,12 +33,13 @@ public class PlaceOrderUseCaseTests
     {
         var (useCase, repo, outbox, basket) = Build(BasketWithTee());
 
-        var result = await useCase.ExecuteAsync(new PlaceOrderCommand("user-1"));
+        var result = await useCase.ExecuteAsync(new PlaceOrderCommand("user-1", "idem-1"));
 
+        Assert.True(result.Created);
         Assert.Single(repo.Items);
-        Assert.Equal(result.Id, repo.Items[0].Id);
-        Assert.Equal("Placed", result.Status);
-        Assert.Equal(39.80m, result.Total);
+        Assert.Equal(result.Order.Id, repo.Items[0].Id);
+        Assert.Equal("Placed", result.Order.Status);
+        Assert.Equal(39.80m, result.Order.Total);
         Assert.Equal(1, repo.SaveChangesCallCount);     // single transaction
         Assert.Single(outbox.Enqueued);                 // OrderPlaced enqueued in the same save
         Assert.IsType<OrderPlaced>(outbox.Enqueued[0]);
@@ -46,14 +47,30 @@ public class PlaceOrderUseCaseTests
     }
 
     [Fact]
+    public async Task Replaying_same_idempotency_key_returns_original_order_without_a_second_create()
+    {
+        var (useCase, repo, outbox, basket) = Build(BasketWithTee());
+
+        var first = await useCase.ExecuteAsync(new PlaceOrderCommand("user-1", "idem-dup"));
+        var replay = await useCase.ExecuteAsync(new PlaceOrderCommand("user-1", "idem-dup"));
+
+        Assert.True(first.Created);
+        Assert.False(replay.Created);
+        Assert.Equal(first.Order.Id, replay.Order.Id);
+        Assert.Single(repo.Items);                       // no duplicate order
+        Assert.Equal(1, repo.SaveChangesCallCount);      // second call short-circuits before save
+        Assert.Single(outbox.Enqueued);                  // no second event
+    }
+
+    [Fact]
     public async Task Enqueued_event_payload_matches_order()
     {
         var (useCase, _, outbox, _) = Build(BasketWithTee());
 
-        var result = await useCase.ExecuteAsync(new PlaceOrderCommand("user-1"));
+        var result = await useCase.ExecuteAsync(new PlaceOrderCommand("user-1", "idem-1"));
 
         var evt = Assert.IsType<OrderPlaced>(outbox.Enqueued[0]);
-        Assert.Equal(result.Id, evt.OrderId);
+        Assert.Equal(result.Order.Id, evt.OrderId);
         Assert.Equal("user-1", evt.UserId);
         var line = Assert.Single(evt.Lines);
         Assert.Equal(TeeId, line.ProductId);
@@ -66,7 +83,7 @@ public class PlaceOrderUseCaseTests
     {
         var (useCase, repo, outbox, basket) = Build(basket: null);
 
-        await Assert.ThrowsAsync<ValidationException>(() => useCase.ExecuteAsync(new PlaceOrderCommand("user-1")));
+        await Assert.ThrowsAsync<ValidationException>(() => useCase.ExecuteAsync(new PlaceOrderCommand("user-1", "idem-1")));
 
         Assert.Empty(repo.Items);
         Assert.Empty(outbox.Enqueued);
@@ -82,7 +99,7 @@ public class PlaceOrderUseCaseTests
             new[] { new BasketLineSnapshot(stranger, "Ghost", "M", 10m, "USD", 1) });
         var (useCase, repo, outbox, _) = Build(basket);
 
-        await Assert.ThrowsAsync<ValidationException>(() => useCase.ExecuteAsync(new PlaceOrderCommand("user-1")));
+        await Assert.ThrowsAsync<ValidationException>(() => useCase.ExecuteAsync(new PlaceOrderCommand("user-1", "idem-1")));
 
         Assert.Empty(repo.Items);
         Assert.Empty(outbox.Enqueued);

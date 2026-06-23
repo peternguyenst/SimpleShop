@@ -3,14 +3,17 @@ using Ordering.Application.Contracts.Abstractions;
 using Ordering.Application.Contracts.Orders;
 using Ordering.Domain.Entities;
 using Ordering.Domain.ValueObjects;
+using Shared.Kernel;
 using Shared.Messaging;
 
 namespace Ordering.Application.Orders;
 
 /// <summary>
-/// Checkout. Reads the caller's basket (Basket.Sdk), validates each line against the catalog
-/// (Catalog.Sdk), persists the <see cref="Order"/> AND enqueues the <see cref="OrderPlaced"/> event
-/// into the outbox in ONE DB transaction (atomic dual-write), then clears the basket.
+/// Checkout. Idempotent on the caller-supplied key: a replay returns the original order. Otherwise reads
+/// the caller's basket (Basket.Sdk), validates each line against the catalog (Catalog.Sdk), persists the
+/// <see cref="Order"/> AND enqueues the <see cref="OrderPlaced"/> event into the outbox in ONE DB
+/// transaction (atomic dual-write). The basket is cleared synchronously here AND reliably via the
+/// OrderPlaced consumer in basket-service, so a failed synchronous clear self-heals.
 /// </summary>
 public sealed class PlaceOrderUseCase(
     IValidator<PlaceOrderCommand> validator,
@@ -20,9 +23,13 @@ public sealed class PlaceOrderUseCase(
     IOutbox outbox,
     IUnitOfWork uow)
 {
-    public async Task<OrderDto> ExecuteAsync(PlaceOrderCommand cmd, CancellationToken ct = default)
+    public async Task<PlaceOrderResult> ExecuteAsync(PlaceOrderCommand cmd, CancellationToken ct = default)
     {
         await validator.ValidateAndThrowAsync(cmd, ct);
+
+        // Idempotent replay: the same Idempotency-Key returns the order it already created.
+        var existing = await orders.GetByIdempotencyKeyAsync(cmd.IdempotencyKey, ct);
+        if (existing is not null) return new PlaceOrderResult(OrderDto.FromDomain(existing), Created: false);
 
         var snapshot = await basket.GetBasketAsync(cmd.UserId, ct);
         if (snapshot is null || snapshot.Items.Count == 0)
@@ -45,7 +52,7 @@ public sealed class PlaceOrderUseCase(
                 item.Quantity));
         }
 
-        var order = Order.Place(cmd.UserId, lineInputs, DateTimeOffset.UtcNow);
+        var order = Order.Place(cmd.UserId, lineInputs, DateTimeOffset.UtcNow, cmd.IdempotencyKey);
         await orders.AddAsync(order, ct);
 
         var evt = new OrderPlaced(
@@ -54,15 +61,24 @@ public sealed class PlaceOrderUseCase(
             order.Lines.Select(l => new OrderPlacedLine(l.ProductId, l.Size, l.Quantity)).ToList());
         await outbox.EnqueueAsync(evt, ct);
 
-        // Single transaction: the order rows AND the outbox row commit together (or not at all).
-        await uow.SaveChangesAsync(ct);
+        try
+        {
+            // Single transaction: the order rows AND the outbox row commit together (or not at all).
+            await uow.SaveChangesAsync(ct);
+        }
+        catch (ConflictException)
+        {
+            // A concurrent request with the same Idempotency-Key won the race (unique-index violation,
+            // translated by the UnitOfWork). Return the order that one created — still idempotent.
+            var winner = await orders.GetByIdempotencyKeyAsync(cmd.IdempotencyKey, ct);
+            if (winner is null) throw;
+            return new PlaceOrderResult(OrderDto.FromDomain(winner), Created: false);
+        }
 
-        // Best-effort post-commit cleanup; the order is already durable + the event queued. NOTE: this is
-        // NOT compensated — if ClearBasketAsync fails the basket stays populated and the user could
-        // re-checkout the same basket → a duplicate order. Acceptable for the lab; a production system
-        // would clear via an OrderPlaced consumer (idempotent) or add a client-supplied idempotency key.
+        // Fast-path UX cleanup. Reliability comes from basket-service consuming OrderPlaced (idempotent),
+        // so even if this synchronous clear fails the basket is still emptied by the event.
         await basket.ClearBasketAsync(cmd.UserId, ct);
 
-        return OrderDto.FromDomain(order);
+        return new PlaceOrderResult(OrderDto.FromDomain(order), Created: true);
     }
 }

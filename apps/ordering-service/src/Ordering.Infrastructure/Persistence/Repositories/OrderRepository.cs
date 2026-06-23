@@ -9,6 +9,9 @@ public sealed class OrderRepository(OrderingDbContext db) : IOrderRepository
     public Task<Order?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         db.Orders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id, ct);
 
+    public Task<Order?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default) =>
+        db.Orders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.IdempotencyKey == idempotencyKey, ct);
+
     public async Task<IReadOnlyList<Order>> ListByUserAsync(string userId, CancellationToken ct = default) =>
         await db.Orders.AsNoTracking()
             .Include(o => o.Lines)

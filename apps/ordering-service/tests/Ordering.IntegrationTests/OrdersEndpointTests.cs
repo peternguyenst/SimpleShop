@@ -16,6 +16,14 @@ public sealed class OrdersEndpointTests(OrderingApiFixture fixture) : IClassFixt
 {
     private HttpClient NewClient() => fixture.Factory.CreateClient();
 
+    /// <summary>POST /orders with an Idempotency-Key header (required by the endpoint).</summary>
+    private static Task<HttpResponseMessage> Checkout(HttpClient client, string? key = null)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Post, "/orders");
+        req.Headers.Add("Idempotency-Key", key ?? Guid.NewGuid().ToString());
+        return client.SendAsync(req);
+    }
+
     private record OrderLineView(Guid ProductId, string ProductName, string Size, decimal UnitPrice, int Quantity, decimal LineTotal);
     private record OrderView(Guid Id, string UserId, string Status, DateTimeOffset PlacedAt, OrderLineView[] Lines, decimal Total);
 
@@ -24,9 +32,19 @@ public sealed class OrdersEndpointTests(OrderingApiFixture fixture) : IClassFixt
     {
         var client = NewClient().Anonymous();
 
-        var resp = await client.PostAsync("/orders", content: null);
+        var resp = await Checkout(client);
 
         Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Checkout_without_idempotency_key_returns_400()
+    {
+        var client = NewClient().AsUser("no-key");
+
+        var resp = await client.PostAsync("/orders", content: null); // no Idempotency-Key header
+
+        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
     }
 
     [Fact]
@@ -34,7 +52,7 @@ public sealed class OrdersEndpointTests(OrderingApiFixture fixture) : IClassFixt
     {
         var client = NewClient().AsUser("buyer-1");
 
-        var create = await client.PostAsync("/orders", content: null);
+        var create = await Checkout(client);
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
         Assert.NotNull(create.Headers.Location);
 
@@ -52,11 +70,32 @@ public sealed class OrdersEndpointTests(OrderingApiFixture fixture) : IClassFixt
     }
 
     [Fact]
+    public async Task Replaying_the_same_idempotency_key_returns_the_same_order()
+    {
+        var client = NewClient().AsUser("replay-buyer");
+        var key = Guid.NewGuid().ToString();
+
+        var first = await Checkout(client, key);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var firstOrder = await first.Content.ReadFromJsonAsync<OrderView>();
+
+        var second = await Checkout(client, key);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);   // replay -> 200, not 201
+        var secondOrder = await second.Content.ReadFromJsonAsync<OrderView>();
+
+        Assert.Equal(firstOrder!.Id, secondOrder!.Id);
+
+        // Only one order exists for this user.
+        var orders = await client.GetFromJsonAsync<List<OrderView>>("/orders");
+        Assert.Single(orders!);
+    }
+
+    [Fact]
     public async Task Checkout_writes_an_outbox_row_in_the_same_transaction()
     {
         var client = NewClient().AsUser("outbox-buyer");
 
-        var create = await client.PostAsync("/orders", content: null);
+        var create = await Checkout(client);
         var placed = await create.Content.ReadFromJsonAsync<OrderView>();
 
         using var scope = fixture.Factory.Services.CreateScope();
@@ -75,7 +114,7 @@ public sealed class OrdersEndpointTests(OrderingApiFixture fixture) : IClassFixt
     {
         var client = NewClient().AsUser("empty-user");
 
-        var resp = await client.PostAsync("/orders", content: null);
+        var resp = await Checkout(client);
 
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
     }
@@ -84,7 +123,7 @@ public sealed class OrdersEndpointTests(OrderingApiFixture fixture) : IClassFixt
     public async Task Get_returns_404_for_another_users_order()
     {
         var owner = NewClient().AsUser("owner-1");
-        var create = await owner.PostAsync("/orders", content: null);
+        var create = await Checkout(owner);
         var placed = await create.Content.ReadFromJsonAsync<OrderView>();
 
         var intruder = NewClient().AsUser("intruder-9");
@@ -97,7 +136,7 @@ public sealed class OrdersEndpointTests(OrderingApiFixture fixture) : IClassFixt
     public async Task List_returns_only_the_callers_orders()
     {
         var client = NewClient().AsUser("lister-1");
-        await client.PostAsync("/orders", content: null);
+        await Checkout(client);
 
         var orders = await client.GetFromJsonAsync<List<OrderView>>("/orders");
 

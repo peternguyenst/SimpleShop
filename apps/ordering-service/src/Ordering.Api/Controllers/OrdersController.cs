@@ -21,10 +21,17 @@ public class OrdersController(
     ICurrentUser currentUser) : ControllerBase
 {
     [HttpPost]
-    public async Task<IActionResult> Place(CancellationToken ct)
+    public async Task<IActionResult> Place(
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, CancellationToken ct)
     {
-        var order = await placeOrder.ExecuteAsync(new PlaceOrderCommand(currentUser.UserId), ct);
-        return CreatedAtRoute("GetOrderById", new { id = order.Id }, order);
+        // The key is required; a blank/missing header fails validation → 400. A replay returns 200 with the
+        // original order; a first creation returns 201.
+        var result = await placeOrder.ExecuteAsync(
+            new PlaceOrderCommand(currentUser.UserId, idempotencyKey ?? string.Empty), ct);
+
+        return result.Created
+            ? CreatedAtRoute("GetOrderById", new { id = result.Order.Id }, result.Order)
+            : Ok(result.Order);
     }
 
     [HttpGet("{id:guid}", Name = "GetOrderById")]

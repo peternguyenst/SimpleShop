@@ -14,16 +14,21 @@ public class Order : Entity
     // EF Core materialization ctor.
     private Order() { }
 
-    private Order(string userId, DateTimeOffset placedAt)
+    private Order(string userId, DateTimeOffset placedAt, string? idempotencyKey)
     {
         UserId = userId;
         Status = OrderStatus.Placed;
         PlacedAt = placedAt;
+        IdempotencyKey = idempotencyKey;
     }
 
     public string UserId { get; private set; } = default!;
     public OrderStatus Status { get; private set; }
     public DateTimeOffset PlacedAt { get; private set; }
+
+    /// <summary>Caller-supplied checkout idempotency key (unique). Null for non-checkout-created orders (e.g. tests).</summary>
+    public string? IdempotencyKey { get; private set; }
+
     public IReadOnlyCollection<OrderLine> Lines => _lines.AsReadOnly();
 
     /// <summary>Order total = sum of line totals. All lines share one currency (the basket's).</summary>
@@ -37,13 +42,14 @@ public class Order : Entity
     }
 
     /// <summary>Factory: build a placed order from validated checkout lines. Enforces a non-empty order.</summary>
-    public static Order Place(string userId, IEnumerable<OrderLineInput> lines, DateTimeOffset placedAt)
+    public static Order Place(
+        string userId, IEnumerable<OrderLineInput> lines, DateTimeOffset placedAt, string? idempotencyKey = null)
     {
         if (string.IsNullOrWhiteSpace(userId)) throw new ArgumentException("UserId is required.", nameof(userId));
         var lineList = (lines ?? Enumerable.Empty<OrderLineInput>()).ToList();
         if (lineList.Count == 0) throw new ArgumentException("An order needs at least one line.", nameof(lines));
 
-        var order = new Order(userId.Trim(), placedAt);
+        var order = new Order(userId.Trim(), placedAt, idempotencyKey);
         foreach (var l in lineList)
             order._lines.Add(OrderLine.Create(l.ProductId, l.ProductName, l.Size, l.UnitPrice, l.Quantity));
         return order;

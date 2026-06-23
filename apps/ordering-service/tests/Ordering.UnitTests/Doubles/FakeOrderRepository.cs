@@ -12,6 +12,9 @@ public sealed class FakeOrderRepository : IOrderRepository, IUnitOfWork
     public Task<Order?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
         Task.FromResult(Items.FirstOrDefault(o => o.Id == id));
 
+    public Task<Order?> GetByIdempotencyKeyAsync(string idempotencyKey, CancellationToken ct = default) =>
+        Task.FromResult(Items.FirstOrDefault(o => o.IdempotencyKey == idempotencyKey));
+
     public Task<IReadOnlyList<Order>> ListByUserAsync(string userId, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<Order>>(
             Items.Where(o => o.UserId == userId).OrderByDescending(o => o.PlacedAt).ToList());

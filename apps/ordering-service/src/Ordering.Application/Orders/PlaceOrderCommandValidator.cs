@@ -9,5 +9,7 @@ public sealed class PlaceOrderCommandValidator : AbstractValidator<PlaceOrderCom
     public PlaceOrderCommandValidator()
     {
         RuleFor(x => x.UserId).NotEmpty().MaximumLength(StringLengths.Medium);
+        RuleFor(x => x.IdempotencyKey).NotEmpty().MaximumLength(StringLengths.Short)
+            .WithMessage("An Idempotency-Key header is required for checkout.");
     }
 }
