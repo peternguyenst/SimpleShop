@@ -1,6 +1,17 @@
-# shopa's Postgres (one DB per service: shopa_catalog for now; ordering/inventory DBs added later).
-# Lab-grade: single replica, ephemeral storage (catalog re-migrates + re-seeds on startup), literal
-# dev password. Production would use a managed/HA Postgres + a Secret. See docs/multi-tenancy.md (DB topology).
+# shopa's Postgres — one shared cluster hosting a DB per service (shopa_catalog/ordering/inventory),
+# per docs/multi-tenancy.md (DB-per-service on a shared cluster). Lab-grade: single replica, ephemeral
+# storage, literal dev password. The image creates POSTGRES_DB (shopa_catalog); the initdb ConfigMap
+# creates the other two on first init. (emptyDir → a Deployment change recreates the pod and re-runs initdb.)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-initdb
+  namespace: shopa
+data:
+  create-extra-dbs.sql: |
+    CREATE DATABASE shopa_ordering OWNER catalog;
+    CREATE DATABASE shopa_inventory OWNER catalog;
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -30,9 +41,12 @@ spec:
             periodSeconds: 5
           volumeMounts:
             - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: initdb, mountPath: /docker-entrypoint-initdb.d }
       volumes:
         - name: data
           emptyDir: {}
+        - name: initdb
+          configMap: { name: postgres-initdb }
 ---
 apiVersion: v1
 kind: Service

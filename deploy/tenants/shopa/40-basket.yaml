@@ -1,0 +1,65 @@
+# basket-service (Redis-backed cart; calls catalog for price) + Basket.Worker (consumes OrderPlaced to
+# clear the cart). Authenticated endpoints (/baskets/me) will 401 until Keycloak is wired.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: basket, namespace: shopa, labels: { app: basket } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: basket } }
+  template:
+    metadata: { labels: { app: basket } }
+    spec:
+      containers:
+        - name: basket
+          image: threadly/basket-api:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: ASPNETCORE_ENVIRONMENT, value: Development }
+            - { name: TENANT, value: shopa }
+            - { name: ConnectionStrings__Redis, value: "redis:6379" }
+            - { name: Services__Catalog__BaseAddress, value: "http://catalog" }
+          readinessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 20, periodSeconds: 20 }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: basket, namespace: shopa }
+spec:
+  selector: { app: basket }
+  ports: [{ name: http, port: 80, targetPort: 8080 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: basket
+  namespace: shopa
+  annotations: { konghq.com/strip-path: "false" }
+spec:
+  ingressClassName: kong
+  rules:
+    - http:
+        paths:
+          - { path: /baskets, pathType: Prefix, backend: { service: { name: basket, port: { number: 80 } } } }
+---
+# Worker: warm consumer, no Service/Ingress. Does NOT migrate (the Api owns the schema) — but basket has
+# no DB schema (Redis), so it just needs Redis + Kafka.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: basket-worker, namespace: shopa, labels: { app: basket-worker } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: basket-worker } }
+  template:
+    metadata: { labels: { app: basket-worker } }
+    spec:
+      containers:
+        - name: basket-worker
+          image: threadly/basket-worker:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: TENANT, value: shopa }
+            - { name: ConnectionStrings__Redis, value: "redis:6379" }
+            - { name: Kafka__Brokers, value: "kafka:9092" }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }

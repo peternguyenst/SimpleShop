@@ -1,0 +1,66 @@
+# ordering-service (checkout; calls catalog+basket via SDKs; writes order+outbox in one tx) +
+# Ordering.Worker (outbox dispatcher → Kafka). The Api migrates shopa_ordering; the worker does not
+# (avoids concurrent-migration races — it waits for the Api, crash-looping until the outbox table exists).
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: ordering, namespace: shopa, labels: { app: ordering } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: ordering } }
+  template:
+    metadata: { labels: { app: ordering } }
+    spec:
+      containers:
+        - name: ordering
+          image: threadly/ordering-api:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: ASPNETCORE_ENVIRONMENT, value: Development }
+            - { name: MigrateOnStartup, value: "true" }
+            - { name: TENANT, value: shopa }
+            - { name: ConnectionStrings__OrderingDb, value: "Host=postgres;Port=5432;Database=shopa_ordering;Username=catalog;Password=catalog-dev-pw" }
+            - { name: Services__Catalog__BaseAddress, value: "http://catalog" }
+            - { name: Services__Basket__BaseAddress, value: "http://basket" }
+          readinessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 20, periodSeconds: 20 }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: ordering, namespace: shopa }
+spec:
+  selector: { app: ordering }
+  ports: [{ name: http, port: 80, targetPort: 8080 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ordering
+  namespace: shopa
+  annotations: { konghq.com/strip-path: "false" }
+spec:
+  ingressClassName: kong
+  rules:
+    - http:
+        paths:
+          - { path: /orders, pathType: Prefix, backend: { service: { name: ordering, port: { number: 80 } } } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: ordering-worker, namespace: shopa, labels: { app: ordering-worker } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: ordering-worker } }
+  template:
+    metadata: { labels: { app: ordering-worker } }
+    spec:
+      containers:
+        - name: ordering-worker
+          image: threadly/ordering-worker:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: TENANT, value: shopa }
+            - { name: ConnectionStrings__OrderingDb, value: "Host=postgres;Port=5432;Database=shopa_ordering;Username=catalog;Password=catalog-dev-pw" }
+            - { name: Kafka__Brokers, value: "kafka:9092" }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }

@@ -1,0 +1,39 @@
+# shopa's Redis — the basket store (primary store, not a cache here). Lab-grade: single replica,
+# ephemeral, no auth. basket-service connects via ConnectionStrings__Redis=redis:6379.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: shopa
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: redis }
+  template:
+    metadata:
+      labels: { app: redis }
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          volumeMounts:
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: shopa
+spec:
+  selector: { app: redis }
+  ports:
+    - { port: 6379, targetPort: 6379 }

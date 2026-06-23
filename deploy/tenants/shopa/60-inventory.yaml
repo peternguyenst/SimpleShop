@@ -1,0 +1,63 @@
+# inventory-service (stock per SKU; reads public, adjust=admin) + Inventory.Worker (consumes OrderPlaced,
+# decrements stock with a transactional inbox). The Api migrates shopa_inventory; the worker waits for it.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: inventory, namespace: shopa, labels: { app: inventory } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: inventory } }
+  template:
+    metadata: { labels: { app: inventory } }
+    spec:
+      containers:
+        - name: inventory
+          image: threadly/inventory-api:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: ASPNETCORE_ENVIRONMENT, value: Development }
+            - { name: MigrateOnStartup, value: "true" }
+            - { name: TENANT, value: shopa }
+            - { name: ConnectionStrings__InventoryDb, value: "Host=postgres;Port=5432;Database=shopa_inventory;Username=catalog;Password=catalog-dev-pw" }
+          readinessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 10, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 20, periodSeconds: 20 }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: inventory, namespace: shopa }
+spec:
+  selector: { app: inventory }
+  ports: [{ name: http, port: 80, targetPort: 8080 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: inventory
+  namespace: shopa
+  annotations: { konghq.com/strip-path: "false" }
+spec:
+  ingressClassName: kong
+  rules:
+    - http:
+        paths:
+          - { path: /inventory, pathType: Prefix, backend: { service: { name: inventory, port: { number: 80 } } } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: inventory-worker, namespace: shopa, labels: { app: inventory-worker } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: inventory-worker } }
+  template:
+    metadata: { labels: { app: inventory-worker } }
+    spec:
+      containers:
+        - name: inventory-worker
+          image: threadly/inventory-worker:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: TENANT, value: shopa }
+            - { name: ConnectionStrings__InventoryDb, value: "Host=postgres;Port=5432;Database=shopa_inventory;Username=catalog;Password=catalog-dev-pw" }
+            - { name: Kafka__Brokers, value: "kafka:9092" }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
