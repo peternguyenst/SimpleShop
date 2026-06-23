@@ -1,8 +1,8 @@
 using Basket.Application.Baskets;
 using Basket.Application.Contracts.Baskets;
-using Basket.Domain.Exceptions;
 using Basket.UnitTests.Doubles;
 using FluentValidation;
+using Shared.Kernel;
 using Xunit;
 
 namespace Basket.UnitTests;
@@ -37,7 +37,7 @@ public class AddItemUseCaseTests
         var catalog = new FakeCatalogGateway();
         var useCase = BuildUseCase(repo, catalog);
 
-        await Assert.ThrowsAsync<ProductNotFoundException>(() =>
+        await Assert.ThrowsAsync<NotFoundException>(() =>
             useCase.ExecuteAsync(new AddItemCommand("user-1", Guid.NewGuid(), "M", 1)));
 
         Assert.Equal(0, repo.SaveCallCount);

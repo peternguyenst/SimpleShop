@@ -1,9 +1,9 @@
 using Basket.Application.Contracts.Abstractions;
 using Basket.Application.Contracts.Baskets;
 using Basket.Domain.Entities;
-using Basket.Domain.Exceptions;
 using Basket.Domain.ValueObjects;
 using FluentValidation;
+using Shared.Kernel;
 
 namespace Basket.Application.Baskets;
 
@@ -21,7 +21,7 @@ public sealed class AddItemUseCase(
         await validator.ValidateAndThrowAsync(cmd, ct);
 
         var product = await catalog.GetProductAsync(cmd.ProductId, ct)
-            ?? throw new ProductNotFoundException(cmd.ProductId);
+            ?? throw new NotFoundException($"Product '{cmd.ProductId}' was not found in the catalog.");
 
         var basket = await baskets.GetAsync(cmd.UserId, ct) ?? CustomerBasket.ForUser(cmd.UserId);
 

@@ -1,6 +1,5 @@
 using Basket.Application.Baskets;
 using Basket.Application.Contracts.Baskets;
-using Basket.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shared.Auth;
@@ -34,16 +33,10 @@ public class BasketsController(
     [HttpPut("me/items")]
     public async Task<IActionResult> AddItem([FromBody] AddItemRequest request, CancellationToken ct)
     {
-        try
-        {
-            var basket = await addItem.ExecuteAsync(
-                new AddItemCommand(UserId, request.ProductId, request.Size, request.Quantity), ct);
-            return Ok(basket);
-        }
-        catch (ProductNotFoundException)
-        {
-            return NotFound();
-        }
+        // An unknown product throws NotFoundException → 404 via Shared.Telemetry.DomainExceptionHandler.
+        var basket = await addItem.ExecuteAsync(
+            new AddItemCommand(UserId, request.ProductId, request.Size, request.Quantity), ct);
+        return Ok(basket);
     }
 
     [HttpDelete("me/items/{productId:guid}")]
@@ -60,6 +53,3 @@ public class BasketsController(
         return NoContent();
     }
 }
-
-/// <summary>Request body for adding/incrementing a basket line (per the API contract).</summary>
-public record AddItemRequest(Guid ProductId, string Size, int Quantity);

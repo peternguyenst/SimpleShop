@@ -47,7 +47,4 @@ public class InventoryController(
             new AdjustStockCommand(productId, request.Size, request.Delta), ct);
         return Ok(result);
     }
-
-    /// <summary>Request body for the adjust endpoint (productId comes from the route).</summary>
-    public record AdjustStockRequest(string Size, int Delta);
 }

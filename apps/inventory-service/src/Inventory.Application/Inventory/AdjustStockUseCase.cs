@@ -2,6 +2,7 @@ using Inventory.Application.Contracts.Abstractions;
 using Inventory.Application.Contracts.Inventory;
 using Inventory.Domain.Entities;
 using FluentValidation;
+using Shared.Kernel;
 
 namespace Inventory.Application.Inventory;
 
@@ -25,7 +26,17 @@ public sealed class AdjustStockUseCase(
             await stock.AddAsync(item, ct);
         }
 
-        item.Adjust(cmd.Delta);
+        // Domain enforces the non-negative invariant via InvalidOperationException; translate that to a
+        // ConflictException here (Application layer) so it surfaces as HTTP 409, not 500. Domain stays pure.
+        try
+        {
+            item.Adjust(cmd.Delta);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new ConflictException(ex.Message);
+        }
+
         await uow.SaveChangesAsync(ct);
 
         var items = await stock.GetByProductAsync(cmd.ProductId, ct);
