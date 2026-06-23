@@ -8,6 +8,7 @@ metadata:
   namespace: shopa
   annotations:
     konghq.com/strip-path: "false"
+    konghq.com/plugins: catalog-rate-limit   # attaches the KongPlugin in 31-catalog-rate-limit.yaml to this route
 spec:
   ingressClassName: kong
   rules:

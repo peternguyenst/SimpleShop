@@ -1,0 +1,16 @@
+# Kong's plugin model: a KongPlugin is a reusable config object; you ATTACH it to an Ingress/Service/
+# Consumer (or globally) via the `konghq.com/plugins` annotation. Here we attach rate-limiting to the
+# catalog Ingress.
+#   - minute: 10        → 10 requests/min, then Kong returns HTTP 429 (Kong enforces it at the edge;
+#                         catalog never even sees the blocked requests).
+#   - policy: local     → counters live in each Kong pod's memory. Fine for our single Kong replica.
+#                         (Multi-replica Kong would use policy: redis for a shared counter.)
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: catalog-rate-limit
+  namespace: shopa
+plugin: rate-limiting
+config:
+  minute: 10
+  policy: local
