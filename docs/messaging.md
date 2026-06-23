@@ -8,7 +8,7 @@
 
 The dual-write problem: you must not "save the order" and "publish the event" as two independent steps — a crash between them loses or fabricates an event.
 
-- On checkout, in **one DB transaction**: persist the `Order` **and** insert the `OrderPlaced` event into an **`outbox`** table (carrying a stable `eventId`).
+- **The application is unaware of the outbox.** The use case just calls `IIntegrationEventPublisher.Publish(evt)`. A `SaveChanges` **interceptor** (`Shared.Messaging.Postgres`) transparently drains the published events into the **`outbox`** table in the SAME save — so persist-the-order **and** write-the-event commit in **one DB transaction**, with no outbox code in the use case.
 - A background **dispatcher** claims unsent rows with **`FOR UPDATE SKIP LOCKED`** in one transaction, publishes to Kafka, marks them sent, commits; retries on failure. The row-lock makes the dispatcher safe at **any** replica count (concurrent dispatchers skip each other's rows).
 - Guarantee: the event is published **iff** the business change committed. No lost events, no phantom events.
 
@@ -16,19 +16,16 @@ The dual-write problem: you must not "save the order" and "publish the event" as
 
 ## Consumer side — Inbox + dedup + idempotency (inventory-service)
 
-At-least-once means the same event can arrive twice. Make reprocessing a no-op:
+At-least-once means the same event can arrive twice. Make reprocessing a no-op — **transparently**:
 
-- On receive, check the **`inbox`** table for `eventId`:
-  - **seen** → skip (dedup);
-  - **new** → in **one DB transaction**: apply the effect (decrement `(productId, size)` by `quantity`) **and** record `eventId` in the inbox.
-- Commit the Kafka offset only after that transaction. Handlers are **idempotent** by construction (keyed on `eventId`).
+- **The application handler is unaware of the inbox.** It only applies the effect (decrement `(productId, size)` by `quantity`) on tracked entities — it does NOT dedup or save.
+- A **transactional inbox processor** (`Shared.Messaging.Postgres`) wraps the handler: per message it opens a transaction, **skips** if the `eventId` is in the **`inbox`** table, else invokes the handler, records the `eventId`, then SaveChanges + commits — so "apply effect + record eventId" is exactly-once in **one transaction**. The Kafka offset commits only after success.
 
-## `Shared.Messaging` owns
+## Who owns what
 
-- The event **envelope** (`eventId`, `type`, `occurredAt`, `data`) + serialization + OTel trace-context propagation across the topic.
-- **Outbox** dispatcher base + an `IOutbox.Enqueue(...)` used inside the producer's transaction.
-- **Inbox/dedup** consumer wrapper + Kafka consumer host base.
-- Each service's **Infrastructure** supplies the `outbox` / `inbox` EF tables + migrations.
+- **`Shared.Messaging`** (core, EF-free): the event **envelope** + serialization + OTel trace-context propagation; `IIntegrationEventPublisher` (publish abstraction); the Kafka producer + consumer host; `IMessageProcessor<T>` (default = invoke handler directly, used by the Redis-backed basket clear).
+- **`Shared.Messaging.Postgres`** (EF + Npgsql): the `OutboxMessage`/`InboxMessage` **EF configs**, the generic `EfOutboxStore<TContext>` (dispatcher, `FOR UPDATE SKIP LOCKED`) and `EfInboxStore<TContext>`, the **outbox SaveChanges interceptor**, and the **transactional inbox processor**. Kept a separate package so Redis-only consumers don't drag in EF.
+- A service just **registers** it — `AddPostgresOutbox<TContext>()` (producer) / `AddPostgresInboxConsumer<TEvent,THandler,TContext>()` (consumer) — and applies the EF configs in its `DbContext`. No per-service outbox/inbox implementation.
 
 ## Deployment shape — Worker ≠ Api
 
