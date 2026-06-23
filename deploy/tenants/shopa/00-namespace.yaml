@@ -1,0 +1,8 @@
+# Tenant stamp "shopa" — its own namespace (services are tenant-unaware; the namespace + DBs + realm
+# ARE the tenant boundary). See docs/multi-tenancy.md.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shopa
+  labels:
+    threadly.tenant: shopa

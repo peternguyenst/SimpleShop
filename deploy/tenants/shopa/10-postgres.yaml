@@ -1,0 +1,45 @@
+# shopa's Postgres (one DB per service: shopa_catalog for now; ordering/inventory DBs added later).
+# Lab-grade: single replica, ephemeral storage (catalog re-migrates + re-seeds on startup), literal
+# dev password. Production would use a managed/HA Postgres + a Secret. See docs/multi-tenancy.md (DB topology).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: shopa
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - { name: POSTGRES_DB, value: shopa_catalog }
+            - { name: POSTGRES_USER, value: catalog }
+            - { name: POSTGRES_PASSWORD, value: catalog-dev-pw }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "catalog", "-d", "shopa_catalog"] }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: shopa
+spec:
+  selector: { app: postgres }
+  ports:
+    - { port: 5432, targetPort: 5432 }

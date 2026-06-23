@@ -1,0 +1,48 @@
+# catalog-service for tenant shopa. Tenant-unaware app: one connection string from env (Host=postgres
+# in this namespace → shopa_catalog). MigrateOnStartup makes it create the schema + seed on boot.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  namespace: shopa
+  labels: { app: catalog }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: catalog }
+  template:
+    metadata:
+      labels: { app: catalog }
+    spec:
+      containers:
+        - name: catalog
+          image: threadly/catalog-api:dev
+          imagePullPolicy: IfNotPresent   # image is side-loaded via `kind load`, not pulled from a registry
+          ports:
+            - containerPort: 8080
+          env:
+            - { name: ASPNETCORE_ENVIRONMENT, value: Development }
+            - { name: MigrateOnStartup, value: "true" }
+            - { name: TENANT, value: shopa }
+            - { name: ConnectionStrings__CatalogDb, value: "Host=postgres;Port=5432;Database=shopa_catalog;Username=catalog;Password=catalog-dev-pw" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+  namespace: shopa
+spec:
+  selector: { app: catalog }
+  ports:
+    - { name: http, port: 80, targetPort: 8080 }

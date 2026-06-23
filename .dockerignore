@@ -1,0 +1,9 @@
+# Keep build contexts lean. NOTE: nuget-local/ is intentionally NOT ignored —
+# service images restore Threadly.Shared.* from it.
+**/bin/
+**/obj/
+**/.vs/
+.git/
+TestResults/
+apps/web/node_modules/
+apps/web/dist/
