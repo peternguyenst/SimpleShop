@@ -10,13 +10,6 @@ using OpenTelemetry.Context.Propagation;
 
 namespace Shared.Messaging;
 
-public sealed class KafkaConsumerOptions<TEvent>
-{
-    public string Topic { get; set; } = default!;
-    public string GroupId { get; set; } = default!;
-    public string Brokers { get; set; } = default!;
-}
-
 /// <summary>
 /// Consumes <typeparamref name="TEvent"/> from Kafka (at-least-once), extracts trace context, delegates to
 /// the registered <see cref="IMessageProcessor{TEvent}"/> (which invokes the handler and applies any
