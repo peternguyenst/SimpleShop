@@ -9,7 +9,8 @@ var serviceName = builder.Configuration["OpenTelemetry:ServiceName"] ?? "basket-
 
 builder.Services.AddObservability(serviceName);
 builder.Services.AddBasketApplication();
-builder.Services.AddBasketInfrastructure(builder.Configuration);
+builder.Services.AddBasketPersistence(builder.Configuration);
+builder.Services.AddBasketGateways(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddPlatformAuth();
 builder.Services.AddOpenApi();

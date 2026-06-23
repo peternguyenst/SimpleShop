@@ -8,6 +8,7 @@
     <Project Path="apps/basket-service/src/Basket.Domain/Basket.Domain.csproj" />
     <Project Path="apps/basket-service/src/Basket.Infrastructure/Basket.Infrastructure.csproj" />
     <Project Path="apps/basket-service/src/Basket.Sdk/Basket.Sdk.csproj" />
+    <Project Path="apps/basket-service/src/Basket.Worker/Basket.Worker.csproj" />
   </Folder>
   <Folder Name="/apps/basket-service/tests/">
     <Project Path="apps/basket-service/tests/Basket.IntegrationTests/Basket.IntegrationTests.csproj" />
