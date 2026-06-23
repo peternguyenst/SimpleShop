@@ -57,7 +57,10 @@ public sealed class PlaceOrderUseCase(
         // Single transaction: the order rows AND the outbox row commit together (or not at all).
         await uow.SaveChangesAsync(ct);
 
-        // Best-effort post-commit cleanup; the order is already durable + the event queued.
+        // Best-effort post-commit cleanup; the order is already durable + the event queued. NOTE: this is
+        // NOT compensated — if ClearBasketAsync fails the basket stays populated and the user could
+        // re-checkout the same basket → a duplicate order. Acceptable for the lab; a production system
+        // would clear via an OrderPlaced consumer (idempotent) or add a client-supplied idempotency key.
         await basket.ClearBasketAsync(cmd.UserId, ct);
 
         return OrderDto.FromDomain(order);

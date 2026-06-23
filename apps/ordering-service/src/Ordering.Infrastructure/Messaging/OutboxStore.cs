@@ -36,6 +36,10 @@ public sealed class OutboxStore(OrderingDbContext db) : IOutbox, IOutboxStore
     }
 
     // ---- dispatcher side (IOutboxStore) ----
+    // NOTE: GetPendingAsync does NOT lock rows (no FOR UPDATE SKIP LOCKED). This is safe ONLY because the
+    // dispatcher runs at minReplicaCount: 1 (see docs/messaging.md). If Ordering.Worker is ever scaled >1,
+    // concurrent dispatchers would double-publish rows — add row-locking first (Kafka is at-least-once and
+    // inventory's inbox dedups, so it's not catastrophic, but don't rely on that).
     public async Task<IReadOnlyList<OutboxMessage>> GetPendingAsync(int batchSize, CancellationToken ct = default) =>
         await db.OutboxMessages
             .Where(m => m.ProcessedAt == null)
