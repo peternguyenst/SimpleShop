@@ -18,9 +18,9 @@ public sealed class KafkaConsumerOptions<TEvent>
 }
 
 /// <summary>
-/// Consumes <typeparamref name="TEvent"/> from Kafka (at-least-once), extracts trace context, dedups via
-/// an optional <see cref="IInboxStore"/>, dispatches to <see cref="IIntegrationEventHandler{TEvent}"/>,
-/// and commits the offset only after success. Hosted in the service's Worker.
+/// Consumes <typeparamref name="TEvent"/> from Kafka (at-least-once), extracts trace context, delegates to
+/// the registered <see cref="IMessageProcessor{TEvent}"/> (which invokes the handler and applies any
+/// transactional inbox dedup), and commits the offset only after success. Hosted in the service's Worker.
 /// </summary>
 public sealed class KafkaConsumerService<TEvent>(
     KafkaConsumerOptions<TEvent> options,
@@ -66,19 +66,12 @@ public sealed class KafkaConsumerService<TEvent>(
                 var evt = JsonSerializer.Deserialize<TEvent>(result.Message.Value, Json);
                 if (evt is null) { consumer.Commit(result); continue; }
 
+                // Per-message processing (handler invocation + any transactional inbox dedup) lives in the
+                // registered IMessageProcessor, so the consume loop stays free of those concerns.
                 using var scope = scopeFactory.CreateScope();
-                var inbox = scope.ServiceProvider.GetService<IInboxStore>();
+                var processor = scope.ServiceProvider.GetRequiredService<IMessageProcessor<TEvent>>();
+                await processor.ProcessAsync(evt, stoppingToken);
 
-                if (inbox is not null && await inbox.HasProcessedAsync(evt.EventId, stoppingToken))
-                {
-                    consumer.Commit(result);
-                    continue;
-                }
-
-                var handler = scope.ServiceProvider.GetRequiredService<IIntegrationEventHandler<TEvent>>();
-                await handler.HandleAsync(evt, stoppingToken);
-
-                if (inbox is not null) await inbox.MarkProcessedAsync(evt.EventId, stoppingToken);
                 consumer.Commit(result);
             }
             catch (OperationCanceledException) { break; }

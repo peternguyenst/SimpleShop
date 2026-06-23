@@ -14,14 +14,8 @@ public sealed class OutboxMessage
     public DateTimeOffset? ProcessedAt { get; set; }
 }
 
-/// <summary>Enqueues an event into the outbox within the caller's DbContext transaction. Impl in service Infra.</summary>
-public interface IOutbox
-{
-    Task EnqueueAsync(IntegrationEvent evt, CancellationToken ct = default);
-}
-
 /// <summary>
-/// Dispatcher side of the outbox. Impl in service Infra (over its DbContext). A single transactional
+/// Dispatcher side of the outbox. Impl in Shared.Messaging.Postgres (generic over the service's DbContext). A single transactional
 /// method claims a batch with row-level locks (FOR UPDATE SKIP LOCKED), publishes each row, marks it
 /// sent, and commits — so multiple dispatcher replicas never double-publish the same row.
 /// </summary>

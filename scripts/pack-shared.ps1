@@ -7,7 +7,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $feed = Join-Path $root 'nuget-local'
-$projects = 'Shared.Kernel', 'Shared.Telemetry', 'Shared.Auth', 'Shared.Caching', 'Shared.Messaging'
+$projects = 'Shared.Kernel', 'Shared.Telemetry', 'Shared.Auth', 'Shared.Caching', 'Shared.Messaging', 'Shared.Messaging.Postgres'
 
 foreach ($name in $projects) {
     $packageId = "threadly.$name".ToLowerInvariant()

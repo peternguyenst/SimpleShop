@@ -19,6 +19,9 @@ public static class DependencyInjection
         where THandler : class, IIntegrationEventHandler<TEvent>
     {
         services.AddScoped<IIntegrationEventHandler<TEvent>, THandler>();
+        // Default processor: invoke the handler directly (no DB inbox). A Postgres consumer overrides this
+        // with a transactional inbox processor (last registration wins).
+        services.AddScoped<IMessageProcessor<TEvent>, DirectMessageProcessor<TEvent>>();
         services.AddSingleton(new KafkaConsumerOptions<TEvent>
         {
             Topic = topic,
