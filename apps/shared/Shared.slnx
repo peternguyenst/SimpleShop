@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Shared.Auth/Shared.Auth.csproj" />
+  <Project Path="Shared.Caching/Shared.Caching.csproj" />
+  <Project Path="Shared.Kernel/Shared.Kernel.csproj" />
+  <Project Path="Shared.Messaging/Shared.Messaging.csproj" />
+  <Project Path="Shared.Telemetry/Shared.Telemetry.csproj" />
+</Solution>
