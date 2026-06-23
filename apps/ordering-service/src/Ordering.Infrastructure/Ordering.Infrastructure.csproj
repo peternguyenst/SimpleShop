@@ -11,6 +11,7 @@
     <PackageReference Include="Threadly.Shared.Kernel" Version="1.0.0" />
     <PackageReference Include="Threadly.Shared.Auth" Version="1.0.0" />
     <PackageReference Include="Threadly.Shared.Messaging" Version="1.0.0" />
+    <PackageReference Include="Threadly.Shared.Messaging.Postgres" Version="1.0.0" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.2" />
   </ItemGroup>
 

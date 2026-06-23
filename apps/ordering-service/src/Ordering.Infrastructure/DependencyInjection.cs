@@ -5,10 +5,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Ordering.Application.Contracts.Abstractions;
 using Ordering.Infrastructure.Gateways;
-using Ordering.Infrastructure.Messaging;
 using Ordering.Infrastructure.Persistence;
 using Ordering.Infrastructure.Persistence.Repositories;
-using Shared.Messaging;
+using Shared.Messaging.Postgres;
 
 namespace Ordering.Infrastructure;
 
@@ -20,18 +19,18 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddOrderingPersistence(this IServiceCollection services, IConfiguration config)
     {
+        // Transparent transactional outbox: publish buffer + interceptor + dispatcher store (Shared.Messaging.Postgres).
+        services.AddPostgresOutbox<OrderingDbContext>();
+
         // Read the connection string lazily from DI configuration so host/test overrides are honoured.
+        // The OutboxInterceptor drains published events into outbox rows in the same SaveChanges.
         services.AddDbContext<OrderingDbContext>((sp, options) =>
             options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("OrderingDb")
-                ?? throw new InvalidOperationException("Connection string 'OrderingDb' is not configured.")));
+                    ?? throw new InvalidOperationException("Connection string 'OrderingDb' is not configured."))
+                .AddInterceptors(sp.GetRequiredService<OutboxInterceptor>()));
 
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
-
-        // One implementation serves both the producer (IOutbox) and dispatcher (IOutboxStore) sides.
-        services.AddScoped<OutboxStore>();
-        services.AddScoped<IOutbox>(sp => sp.GetRequiredService<OutboxStore>());
-        services.AddScoped<IOutboxStore>(sp => sp.GetRequiredService<OutboxStore>());
 
         return services;
     }

@@ -11,11 +11,11 @@ public class PlaceOrderUseCaseTests
 {
     private static readonly Guid TeeId = Guid.NewGuid();
 
-    private static (PlaceOrderUseCase useCase, FakeOrderRepository repo, FakeOutbox outbox, FakeBasketGateway basket)
+    private static (PlaceOrderUseCase useCase, FakeOrderRepository repo, FakeEventPublisher outbox, FakeBasketGateway basket)
         Build(BasketSnapshot? basket)
     {
         var repo = new FakeOrderRepository();
-        var outbox = new FakeOutbox();
+        var outbox = new FakeEventPublisher();
         var basketGw = new FakeBasketGateway { Basket = basket };
         var catalogGw = new FakeCatalogGateway();
         catalogGw.Products[TeeId] = new CatalogProduct(TeeId, "Classic Cotton Tee", new[] { "S", "M", "L" });
@@ -41,8 +41,8 @@ public class PlaceOrderUseCaseTests
         Assert.Equal("Placed", result.Order.Status);
         Assert.Equal(39.80m, result.Order.Total);
         Assert.Equal(1, repo.SaveChangesCallCount);     // single transaction
-        Assert.Single(outbox.Enqueued);                 // OrderPlaced enqueued in the same save
-        Assert.IsType<OrderPlaced>(outbox.Enqueued[0]);
+        Assert.Single(outbox.Published);                 // OrderPlaced enqueued in the same save
+        Assert.IsType<OrderPlaced>(outbox.Published[0]);
         Assert.Equal(1, basket.ClearCallCount);
     }
 
@@ -59,7 +59,7 @@ public class PlaceOrderUseCaseTests
         Assert.Equal(first.Order.Id, replay.Order.Id);
         Assert.Single(repo.Items);                       // no duplicate order
         Assert.Equal(1, repo.SaveChangesCallCount);      // second call short-circuits before save
-        Assert.Single(outbox.Enqueued);                  // no second event
+        Assert.Single(outbox.Published);                  // no second event
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public class PlaceOrderUseCaseTests
 
         var result = await useCase.ExecuteAsync(new PlaceOrderCommand("user-1", "idem-1"));
 
-        var evt = Assert.IsType<OrderPlaced>(outbox.Enqueued[0]);
+        var evt = Assert.IsType<OrderPlaced>(outbox.Published[0]);
         Assert.Equal(result.Order.Id, evt.OrderId);
         Assert.Equal("user-1", evt.UserId);
         var line = Assert.Single(evt.Lines);
@@ -86,7 +86,7 @@ public class PlaceOrderUseCaseTests
         await Assert.ThrowsAsync<ValidationException>(() => useCase.ExecuteAsync(new PlaceOrderCommand("user-1", "idem-1")));
 
         Assert.Empty(repo.Items);
-        Assert.Empty(outbox.Enqueued);
+        Assert.Empty(outbox.Published);
         Assert.Equal(0, repo.SaveChangesCallCount);
         Assert.Equal(0, basket.ClearCallCount);
     }
@@ -102,6 +102,6 @@ public class PlaceOrderUseCaseTests
         await Assert.ThrowsAsync<ValidationException>(() => useCase.ExecuteAsync(new PlaceOrderCommand("user-1", "idem-1")));
 
         Assert.Empty(repo.Items);
-        Assert.Empty(outbox.Enqueued);
+        Assert.Empty(outbox.Published);
     }
 }

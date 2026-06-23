@@ -23,6 +23,8 @@ public class OrderingDbContext(DbContextOptions<OrderingDbContext> options) : Db
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(OrderingDbContext).Assembly);
+        // The outbox table mapping lives in Shared.Messaging.Postgres (not this assembly) -> apply explicitly.
+        modelBuilder.ApplyConfiguration(new Shared.Messaging.Postgres.OutboxMessageConfiguration());
         base.OnModelCreating(modelBuilder);
     }
 }

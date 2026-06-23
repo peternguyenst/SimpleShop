@@ -20,7 +20,7 @@ public sealed class PlaceOrderUseCase(
     IBasketGateway basket,
     ICatalogGateway catalog,
     IOrderRepository orders,
-    IOutbox outbox,
+    IIntegrationEventPublisher events,
     IUnitOfWork uow)
 {
     public async Task<PlaceOrderResult> ExecuteAsync(PlaceOrderCommand cmd, CancellationToken ct = default)
@@ -55,11 +55,12 @@ public sealed class PlaceOrderUseCase(
         var order = Order.Place(cmd.UserId, lineInputs, DateTimeOffset.UtcNow, cmd.IdempotencyKey);
         await orders.AddAsync(order, ct);
 
-        var evt = new OrderPlaced(
+        // Publish the integration event. The transparent outbox interceptor (Shared.Messaging.Postgres)
+        // writes it to the outbox table in the SAME SaveChanges below — the use case never touches an outbox.
+        events.Publish(new OrderPlaced(
             order.Id,
             order.UserId,
-            order.Lines.Select(l => new OrderPlacedLine(l.ProductId, l.Size, l.Quantity)).ToList());
-        await outbox.EnqueueAsync(evt, ct);
+            order.Lines.Select(l => new OrderPlacedLine(l.ProductId, l.Size, l.Quantity)).ToList()));
 
         try
         {

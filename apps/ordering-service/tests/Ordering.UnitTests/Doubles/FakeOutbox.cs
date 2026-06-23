@@ -2,14 +2,10 @@ using Shared.Messaging;
 
 namespace Ordering.UnitTests.Doubles;
 
-/// <summary>In-memory IOutbox — records enqueued events so tests can assert the OrderPlaced dual-write.</summary>
-public sealed class FakeOutbox : IOutbox
+/// <summary>In-memory IIntegrationEventPublisher — records published events so tests can assert OrderPlaced.</summary>
+public sealed class FakeEventPublisher : IIntegrationEventPublisher
 {
-    public List<IntegrationEvent> Enqueued { get; } = new();
+    public List<IntegrationEvent> Published { get; } = new();
 
-    public Task EnqueueAsync(IntegrationEvent evt, CancellationToken ct = default)
-    {
-        Enqueued.Add(evt);
-        return Task.CompletedTask;
-    }
+    public void Publish(IntegrationEvent evt) => Published.Add(evt);
 }
