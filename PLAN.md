@@ -79,7 +79,7 @@ This gives you the patterns interviewers actually probe on:
 | Basket store    | **Redis**                           | Realistic cart cache |
 | Messaging       | **Apache Kafka**                    | Industry-standard event streaming; `Confluent.Kafka` client; high learning value (heavier than RabbitMQ, but you have the RAM) |
 | Gateway         | **Kong Ingress Controller** (Helm)  | The Kong requirement; K8s CRDs + plugins; per-tenant host routing + `jwt` validation |
-| Identity        | **Keycloak**, realm-per-tenant      | OIDC (PKCE) login; Kong validates the RS256 token at the edge |
+| Identity        | **Keycloak**, realm-per-tenant      | OIDC (PKCE) login; services validate the RS256 JWT in-process (JwtBearer); Kong routes |
 | Multi-tenancy   | **DB-per-tenant, deployment stamp** | Tenant = namespace + DBs + realm; services are tenant-unaware (see `docs/multi-tenancy.md`) |
 | Metrics         | **kube-prometheus-stack** (Helm)    | Prometheus + Grafana + alertmanager in one chart |
 | Tracing         | **OTel Collector → Tempo**          | Keeps traces in Grafana (single pane) |

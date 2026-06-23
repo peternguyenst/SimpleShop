@@ -11,7 +11,7 @@
 - **Transport:** JSON over HTTP, **camelCase** properties. `application/json`.
 - **IDs:** product/order ids are GUIDs (string).
 - **Identity & tenant:** the caller is the JWT `sub` (Keycloak) — endpoints use **`/me`**, never a `userId` path/body param. **Tenant is implicit** in the stamp/host you call (e.g. `shopa.threadly.local`), never a field. See [multi-tenancy.md](./multi-tenancy.md).
-- **Auth:** Kong validates a Bearer JWT at the edge and injects trusted `X-User-Id`/`X-User-Roles`; services read them via `Shared.Auth` `ICurrentUser`. Admin operations require realm role `admin`.
+- **Auth:** each service validates the Keycloak realm JWT **in-process** (ASP.NET `JwtBearer` via `Shared.Auth`) — `sub`→user id, `realm_access.roles`→roles; `ICurrentUser` exposes it. Kong routes and passes the `Authorization` header through. Service-to-service calls forward the caller's token (`AddBearerForwarding`). Admin operations require realm role `admin`.
 - **Errors:** RFC7807. Validation failures → **400** `ValidationProblemDetails` (`{ title, status, errors: { field: [msgs] } }`), produced by `Shared.Telemetry.ValidationExceptionHandler`. Not-found → **404**. Unhandled → **500** problem+json.
 - **Paging (list endpoints):** query `page` (1-based, default 1) + `pageSize` (default 20, max 100). v1 returns a bare JSON array; a `PagedResult<T>` envelope is a later refinement.
 - **Money:** `price`/`unitPrice` are decimals; `currency` is a 3-letter ISO code (e.g. `USD`).

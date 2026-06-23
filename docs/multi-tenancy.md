@@ -47,15 +47,15 @@ Browser (shopa.threadly.local)
   → API calls: Authorization: Bearer <jwt>
         ▼
   Kong  (route matched by Host = shopa.threadly.local → shopa namespace)
-        • jwt plugin validates against realm "shopa" key (by iss)
-        • strips client-sent X-User-* then injects trusted X-User-Id / X-User-Roles
+        • routes to the service; passes the Authorization header through (no edge auth plugin)
         ▼
   Service instance (already wired to shopa's DB via env)
-        • Shared.Auth CurrentUserMiddleware → ICurrentUser
+        • Shared.Auth JwtBearer validates the realm JWT IN-PROCESS → ICurrentUser
+          (sub → userId, realm_access.roles → roles); service→service calls forward the caller's token
         • uses its own env connection string (shopa_catalog) — no tenant logic
 ```
 
-Services aren't publicly reachable (network policy); the only way in is Kong. Dev fallback: run a service with `TENANT` + a local connection string + `X-User-*` headers, no Kong needed.
+Services aren't publicly reachable (network policy); the only way in is Kong. Auth is validated **in-process** (JwtBearer against the realm), so Kong needs no edge auth plugin. Test fallback: when no `Keycloak:Authority` is configured, `Shared.Auth` falls back to a header scheme (integration tests authenticate via a `Test` scheme sending `X-User-*`).
 
 ---
 
@@ -63,7 +63,7 @@ Services aren't publicly reachable (network policy); the only way in is Kong. De
 
 | Package (NuGet `Threadly.Shared.*`) | Holds | Note |
 |---|---|---|
-| `Shared.Auth` | `ICurrentUser`, role policies (`Admin`), `CurrentUserMiddleware`, `AddPlatformAuth()` | reads Kong-injected `X-User-*`; structured to add in-service JWT validation later |
+| `Shared.Auth` | `ICurrentUser`, role policies (`Admin`), `AddPlatformAuth(config)` (Keycloak JwtBearer), `AddBearerForwarding()` | validates the realm JWT in-process; forwards the caller's token on service-to-service calls; falls back to a header scheme when no authority is set (tests) |
 | `Shared.Telemetry` | adds `tenant` resource attribute from `TENANT` env to OTel | tiny addition |
 
 - **No `Shared.Tenancy`** — there is no per-request tenant routing. Services use standard env connection strings; **catalog-service is unchanged** on the data side.
